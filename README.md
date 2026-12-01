@@ -10,6 +10,13 @@ be resumed in the terminal with `pi --resume`, and the other way around.
 
 [中文说明](README.zh-CN.md)
 
+<p align="center">
+  <img src="docs/images/zed.webp" alt="pi-acp inside Zed" width="520">
+</p>
+
+A session in Zed's agent panel: streamed replies, the visible plan, an edit diff, approvals,
+and the `ask` form, all rendered natively.
+
 ## Install
 
 ```bash
@@ -57,11 +64,6 @@ Then register the agent in your ACP client. For Zed (`settings.json`):
 
 Other clients use the same command with no args. The workspace comes from the client's
 `session/new` or `session/load` `cwd`, not from the directory the process was started in.
-
-![pi-acp inside Zed](docs/images/zed.webp)
-
-Streaming replies, the visible plan, approvals, and the `ask` form rendered natively in
-Zed's agent panel.
 
 ## How it runs
 

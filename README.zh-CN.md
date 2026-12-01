@@ -9,6 +9,12 @@ Protocol**（ACP），让编辑器和 ACP 客户端驱动 Pi coding agent。
 
 [English](README.md)
 
+<p align="center">
+  <img src="docs/images/zed.webp" alt="在 Zed 中使用的 pi-acp" width="520">
+</p>
+
+Zed agent 面板里的会话：流式回复、计划、编辑 diff、审批和 `ask` 表单都原生渲染。
+
 ## 安装
 
 ```bash
@@ -54,10 +60,6 @@ pi-acp --terminal-login   # 在终端里走 Pi 登录流程
 
 其他客户端使用同样的命令，不带额外参数。工作目录由客户端的 `session/new` 或
 `session/load` 的 `cwd` 决定，不使用启动进程时的目录。
-
-![在 Zed 中使用 pi-acp](docs/images/zed.webp)
-
-Zed 的 agent 面板里原生渲染流式回复、计划、审批和 `ask` 表单。
 
 ## 运行方式
 
