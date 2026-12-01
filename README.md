@@ -58,6 +58,11 @@ Then register the agent in your ACP client. For Zed (`settings.json`):
 Other clients use the same command with no args. The workspace comes from the client's
 `session/new` or `session/load` `cwd`, not from the directory the process was started in.
 
+![pi-acp inside Zed](docs/images/zed.png)
+
+Streaming replies, the visible plan, approvals, and the `ask` form rendered natively in
+Zed's agent panel.
+
 ## How it runs
 
 `bin/pi-acp` is a small shell launcher. It finds your Pi installation (managed install next

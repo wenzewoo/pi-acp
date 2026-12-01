@@ -55,6 +55,10 @@ pi-acp --terminal-login   # 在终端里走 Pi 登录流程
 其他客户端使用同样的命令，不带额外参数。工作目录由客户端的 `session/new` 或
 `session/load` 的 `cwd` 决定，不使用启动进程时的目录。
 
+![在 Zed 中使用 pi-acp](docs/images/zed.png)
+
+Zed 的 agent 面板里原生渲染流式回复、计划、审批和 `ask` 表单。
+
 ## 运行方式
 
 `bin/pi-acp` 是一个很小的 shell 启动器。它定位你的 Pi 安装（agent 目录旁的托管安装、项目
