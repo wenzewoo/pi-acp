@@ -15,26 +15,12 @@
 curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
 ```
 
-安装脚本会校验 Node 与 Pi、安装插件，并把一个很小的 `pi` 包装脚本放到 `PATH` 最前面：
-`pi acp` 启动 ACP 服务端，其余 `pi` 调用原样转发给真正的 Pi 可执行文件。已存在的包装脚本
-会被备份，`--uninstall` 会恢复。
+安装脚本会校验 Node 与 Pi，把插件克隆到 `~/.pi/agent/extensions/pi-acp`，安装运行时依赖，
+并把一个很小的 `pi` 包装脚本放到 `PATH` 最前面：`pi acp` 启动 ACP 服务端，其余 `pi` 调用
+原样转发给真正的 Pi 可执行文件。已存在的包装脚本会被备份，`install.sh --uninstall` 会恢复。
 
-其他安装方式：
-
-```bash
-# npm（只装插件）
-npm install -g @wenzewoo/pi-acp
-
-# Pi 包管理器
-pi install npm:@wenzewoo/pi-acp
-pi install git:github.com/wenzewoo/pi-acp@v0.1.0
-```
-
-只执行 `pi install` 会得到插件但不会有 `pi acp` 子命令：Pi 的扩展 API 不能注册 CLI 子命令，
-子命令依赖包装脚本。已有安装想补包装脚本，运行 `install.sh --wrapper-only`。
-
-插件放在 `~/.pi/agent/extensions/pi-acp` 时会被自动发现；换位置用 `install.sh --dir <path>`，
-并把该路径加入 Pi 的 `extensions` 配置。
+`--dir <path>` 可安装到其他目录（此时需把该路径加入 Pi 的 `extensions` 配置），
+`--prefix <path>` 可把包装脚本移出 `~/.local/bin`。
 
 ## 快速开始
 

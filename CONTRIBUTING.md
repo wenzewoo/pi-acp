@@ -32,7 +32,7 @@ restart. `npm run build` is only needed for `dist/bin.js` (`--terminal-login`, s
 ```bash
 npm test        # typecheck + format check + build
 shellcheck install.sh bin/pi-acp-launch.sh
-./install.sh --source git --dry-run --yes --dir /tmp/pi-acp --prefix /tmp/prefix
+./install.sh --dry-run --yes --dir /tmp/pi-acp --prefix /tmp/prefix
 ```
 
 Format with `npm run format`. Do not commit `dist/` or `node_modules/`.

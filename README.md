@@ -16,29 +16,14 @@ editor can be resumed in the terminal with `pi --resume`, and the other way arou
 curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
 ```
 
-The installer verifies Node and Pi, installs the plugin, and puts a small `pi` wrapper first
-on `PATH` so that `pi acp` starts the ACP server while every other `pi` invocation is passed
-through to the real Pi binary. Existing wrappers are backed up, and `--uninstall` restores
-them.
+The installer verifies Node and Pi, clones the plugin into
+`~/.pi/agent/extensions/pi-acp`, installs its runtime dependencies, and puts a small `pi`
+wrapper first on `PATH` so that `pi acp` starts the ACP server while every other `pi`
+invocation is passed through to the real Pi binary. Existing wrappers are backed up, and
+`install.sh --uninstall` restores them.
 
-Other ways to install:
-
-```bash
-# npm (installs the plugin only)
-npm install -g @wenzewoo/pi-acp
-
-# Pi package manager
-pi install npm:@wenzewoo/pi-acp
-pi install git:github.com/wenzewoo/pi-acp@v0.1.0
-```
-
-`pi install` alone gives you the plugin but not the `pi acp` subcommand: Pi's extension API
-cannot register CLI subcommands, so the subcommand needs the wrapper. Run
-`install.sh --wrapper-only` to add the wrapper to an existing installation.
-
-The plugin is discovered automatically when it lives in `~/.pi/agent/extensions/pi-acp`.
-Point `install.sh --dir <path>` elsewhere and add that path to your Pi `extensions`
-settings if you prefer a different location.
+`--dir <path>` installs the plugin somewhere else; add that path to your Pi `extensions`
+settings in that case. `--prefix <path>` moves the wrapper out of `~/.local/bin`.
 
 ## Quick start
 

@@ -7,7 +7,6 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
-#   ./install.sh --source npm --yes
 #   ./install.sh --uninstall
 
 set -eu
@@ -17,14 +16,11 @@ PACKAGE_NAME="@wenzewoo/pi-acp"
 GITHUB_REPO="github.com/wenzewoo/pi-acp"
 WRAPPER_MARK="pi-acp-wrapper"
 
-SOURCE=auto
 REF=main
 PREFIX=${PREFIX:-$HOME/.local}
 PLUGIN_DIR=${PI_ACP_DIR:-$HOME/.pi/agent/extensions/pi-acp}
 AGENT_DIR=${PI_AGENT_DIR:-}
 ASSUME_YES=0
-WITH_WRAPPER=1
-WRAPPER_ONLY=0
 UNINSTALL=0
 PURGE=0
 DRY_RUN=0
@@ -34,13 +30,10 @@ usage() {
 Install pi-acp, the Agent Client Protocol plugin for Pi.
 
 Options:
-  --source auto|npm|git   Where to install from (default: auto)
   --ref <ref>             Git ref to install (default: main)
   --dir <path>            Plugin directory (default: ~/.pi/agent/extensions/pi-acp)
   --prefix <path>         Where the `pi` wrapper goes (default: ~/.local)
   --agent-dir <path>      Pi config dir the wrapper should prefer
-  --no-wrapper            Install the plugin only; do not touch `pi` on PATH
-  --wrapper-only          Only (re)write the `pi` wrapper for --dir
   --yes                   Do not ask for confirmation
   --uninstall             Remove the wrapper (and the plugin with --purge)
   --purge                 With --uninstall, also remove the plugin directory
@@ -102,7 +95,7 @@ check_node() {
 }
 
 check_git() {
-  command -v git >/dev/null 2>&1 || die "git is required for --source git"
+  command -v git >/dev/null 2>&1 || die "git is required"
 }
 
 installed_version() {
@@ -111,9 +104,9 @@ installed_version() {
   fi
 }
 
-npm_available() {
-  command -v npm >/dev/null 2>&1 || return 1
-  npm view "$PACKAGE_NAME" version >/dev/null 2>&1
+plugin_name() {
+  [ -f "$1/package.json" ] || return 1
+  sed -n 's/^[[:space:]]*"name":[[:space:]]*"\([^"]*\)".*/\1/p' "$1/package.json" | head -n 1
 }
 
 install_from_git() {
@@ -122,32 +115,26 @@ install_from_git() {
     say "Updating $PLUGIN_DIR (git, ref $REF)"
     run git -C "$PLUGIN_DIR" fetch --depth 1 origin "$REF"
     run git -C "$PLUGIN_DIR" checkout --force FETCH_HEAD
-  else
-    [ -e "$PLUGIN_DIR" ] && [ -n "$(ls -A "$PLUGIN_DIR" 2>/dev/null)" ] &&
-      die "$PLUGIN_DIR exists and is not a git checkout; move it away or use --dir"
-    say "Cloning $REPO_URL into $PLUGIN_DIR"
-    run mkdir -p "$(dirname "$PLUGIN_DIR")"
-    run git clone --depth 1 --branch "$REF" "$REPO_URL" "$PLUGIN_DIR"
+    FRESH_INSTALL=0
+    return 0
   fi
-}
-
-install_from_npm() {
-  command -v npm >/dev/null 2>&1 || die "npm is required for --source npm"
-  say "Installing $PACKAGE_NAME globally with npm"
-  run npm install -g "$PACKAGE_NAME"
-}
-
-resolve_npm_plugin_dir() {
-  root=$(npm root -g 2>/dev/null) || die "could not read the npm global root"
-  printf '%s\n' "$root/$PACKAGE_NAME"
+  if [ "$(plugin_name "$PLUGIN_DIR" || true)" = "$PACKAGE_NAME" ]; then
+    say "Using the existing plugin at $PLUGIN_DIR (not a git checkout; update it with git)"
+    FRESH_INSTALL=0
+    return 0
+  fi
+  if [ -e "$PLUGIN_DIR" ] && [ -n "$(ls -A "$PLUGIN_DIR" 2>/dev/null)" ]; then
+    die "$PLUGIN_DIR exists and is not a pi-acp checkout; move it away or use --dir"
+  fi
+  say "Cloning $REPO_URL into $PLUGIN_DIR"
+  run mkdir -p "$(dirname "$PLUGIN_DIR")"
+  run git clone --depth 1 --branch "$REF" "$REPO_URL" "$PLUGIN_DIR"
+  FRESH_INSTALL=1
 }
 
 install_dependencies() {
   [ -f "$PLUGIN_DIR/package.json" ] || return 0
-  command -v npm >/dev/null 2>&1 || {
-    warn "npm not found; run 'npm install --omit=dev' in $PLUGIN_DIR or install the npm package instead"
-    return 0
-  }
+  command -v npm >/dev/null 2>&1 || die "npm is required to install dependencies"
   say "Installing runtime dependencies"
   run npm install --omit=dev --ignore-scripts --no-audit --no-fund --prefix "$PLUGIN_DIR"
 }
@@ -290,23 +277,10 @@ uninstall() {
     run rm -rf "$PLUGIN_DIR"
     say "Removed $PLUGIN_DIR"
   fi
-  case $PACKAGE_NAME in
-    "") ;;
-    *)
-      if command -v npm >/dev/null 2>&1 && npm ls -g --depth 0 "$PACKAGE_NAME" >/dev/null 2>&1; then
-        say "npm package $PACKAGE_NAME is still installed; remove it with: npm uninstall -g $PACKAGE_NAME"
-      fi
-      ;;
-  esac
 }
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --source)
-      [ $# -ge 2 ] || die "--source requires a value"
-      SOURCE=$2
-      shift 2
-      ;;
     --ref)
       [ $# -ge 2 ] || die "--ref requires a value"
       REF=$2
@@ -326,14 +300,6 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || die "--agent-dir requires a value"
       AGENT_DIR=$2
       shift 2
-      ;;
-    --no-wrapper)
-      WITH_WRAPPER=0
-      shift
-      ;;
-    --wrapper-only)
-      WRAPPER_ONLY=1
-      shift
       ;;
     --yes | -y)
       ASSUME_YES=1
@@ -363,11 +329,6 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-case $SOURCE in
-  auto | npm | git) ;;
-  *) die "--source must be auto, npm, or git" ;;
-esac
-
 check_node
 
 if [ "$UNINSTALL" -eq 1 ]; then
@@ -375,34 +336,11 @@ if [ "$UNINSTALL" -eq 1 ]; then
   exit 0
 fi
 
-if [ "$WRAPPER_ONLY" -eq 1 ]; then
-  [ -f "$PLUGIN_DIR/package.json" ] || die "no plugin at $PLUGIN_DIR; drop --wrapper-only"
-  WITH_WRAPPER=1
-  write_wrapper
-  path_note
-  smoke_test
-  print_client_config
-  exit 0
+FRESH_INSTALL=0
+install_from_git
+if [ "$FRESH_INSTALL" -eq 1 ]; then
+  install_dependencies
 fi
-
-if [ "$SOURCE" = auto ]; then
-  if npm_available; then
-    SOURCE=npm
-  else
-    SOURCE=git
-  fi
-fi
-
-case $SOURCE in
-  npm)
-    install_from_npm
-    PLUGIN_DIR=$(resolve_npm_plugin_dir)
-    ;;
-  git)
-    install_from_git
-    install_dependencies
-    ;;
-esac
 
 if [ "$DRY_RUN" -eq 0 ]; then
   [ -f "$PLUGIN_DIR/package.json" ] || die "plugin not found at $PLUGIN_DIR"
@@ -411,12 +349,7 @@ fi
 version=$(installed_version)
 say "Installed ${PACKAGE_NAME} ${version:-unknown} at $PLUGIN_DIR"
 
-if [ "$WITH_WRAPPER" -eq 1 ]; then
-  write_wrapper
-  path_note
-  smoke_test
-  print_client_config
-else
-  say "Skipping the pi wrapper; point your ACP client at:"
-  say "  command: sh, args: [\"$PLUGIN_DIR/bin/pi-acp-launch.sh\"]"
-fi
+write_wrapper
+path_note
+smoke_test
+print_client_config
