@@ -12,12 +12,21 @@ Protocol**（ACP），让编辑器和 ACP 客户端驱动 Pi coding agent。
 ## 安装
 
 ```bash
+npm install -g @wenzewoo/pi-acp
+```
+
+`pi-acp` 需要 Node >= 22.19，并使用你已安装的 Pi：Pi SDK 是可选 peer 依赖，npm 不会额外
+下载一份 Pi。`--pi-package-dir`（或 `PI_ACP_PI_PACKAGE_DIR`）可指定其他安装位置。
+
+没有 npm，或机器上只有 Pi 托管布局时，改用安装脚本：
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
 ```
 
-安装脚本会校验 Node 与 Pi，把适配器克隆到 `$XDG_DATA_HOME/pi-acp`（默认
-`~/.local/share/pi-acp`），安装运行时依赖，并把 `pi-acp` 放到 `~/.local/bin`。它不会包装或
-替换 `pi` 命令，也不会往 Pi 的 `extensions` 目录里放任何东西。
+脚本会校验 Node 与 Pi，把适配器克隆到 `$XDG_DATA_HOME/pi-acp`（默认
+`~/.local/share/pi-acp`），安装运行时依赖，并把 `pi-acp` 放到 `~/.local/bin`。两种方式都不会
+包装或替换 `pi` 命令，也不会改动 Pi 的 `extensions` 目录。
 
 `install.sh --uninstall` 移除启动器，加上 `--purge` 同时删除代码目录。`--dir <path>` 可安装到
 其他目录，`--prefix <path>` 可把启动器移出 `~/.local/bin`，`--agent-dir <path>` 可指定其他 Pi

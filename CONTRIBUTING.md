@@ -13,15 +13,14 @@ npm run typecheck
 npm run build
 ```
 
-The plugin loads from source (`src/extension.ts`), so Pi picks up changes after `/reload` or a
-restart. `bin/pi-acp` runs `src/bin.ts` with Node's type transform loader; `npm run build` is
-only needed for the published `dist/` entry point.
+The plugin loads from source: `bin/pi-acp` runs `src/bin.ts` with Node's type transform
+loader, so a local checkout needs no build step. `npm run build` produces the `dist/` entry
+points the npm package ships.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `src/extension.ts` | Pi plugin entry: the `/acp` help command |
 | `src/acp/` | Protocol agent, sessions, translation, approvals, plans |
 | `src/pi/` | Pi SDK resolution and host glue |
 | `bin/pi-acp` | Standalone launcher installed as `pi-acp` |

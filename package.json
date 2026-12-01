@@ -14,7 +14,6 @@
 		"url": "https://github.com/wenzewoo/pi-acp/issues"
 	},
 	"keywords": [
-		"pi-package",
 		"pi",
 		"pi-acp",
 		"acp",
@@ -22,11 +21,6 @@
 		"zed",
 		"coding-agent"
 	],
-	"pi": {
-		"extensions": [
-			"./src/extension.ts"
-		]
-	},
 	"bin": {
 		"pi-acp": "dist/bin.js"
 	},
@@ -36,7 +30,6 @@
 	},
 	"files": [
 		"dist",
-		"src",
 		"bin",
 		"install.sh",
 		"LICENSE",
@@ -46,6 +39,7 @@
 	],
 	"scripts": {
 		"build": "tsup",
+		"prepublishOnly": "npm run build",
 		"typecheck": "tsc --noEmit",
 		"format": "biome format --write src",
 		"format:check": "biome format src",
@@ -61,6 +55,14 @@
 		"@earendil-works/pi-agent-core": "*",
 		"@earendil-works/pi-ai": "*",
 		"@earendil-works/pi-coding-agent": "*"
+	},
+	"peerDependenciesMeta": {
+		"@earendil-works/pi-agent-core": { "optional": true },
+		"@earendil-works/pi-ai": { "optional": true },
+		"@earendil-works/pi-coding-agent": { "optional": true }
+	},
+	"publishConfig": {
+		"access": "public"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.9",

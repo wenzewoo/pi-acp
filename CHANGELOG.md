@@ -5,29 +5,32 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+## [0.2.0]
+
+Standalone `pi-acp` command, published to npm.
+
+- `npm install -g @wenzewoo/pi-acp` is the primary install path; `install.sh` stays for machines
+  without npm or that only have the managed Pi layout
+- The Pi SDK packages are optional peers, so npm installs no second copy of Pi; `pi-acp` loads
+  the Pi installation you already run
+- The Pi extension is gone: the package ships `dist` only and is used as the `pi-acp` command
 - Model config options name their provider: `Go: DeepSeek V4.1 Flash`, using short prefixes for
   common providers and the provider display name otherwise; grouped lists keep the provider in the
   group header instead
 - Model descriptions lead with the provider and model names, then the model id, context window,
   max output, reasoning support, input modalities and price
-- `install.sh` no longer recognizes, backs up, or restores an existing `pi-acp`: installing
-  overwrites it and `--uninstall` deletes it. The 0.1.0 `pi` wrapper cleanup and `--yes` are gone
-
-## [0.2.0]
-
-Standalone `pi-acp` command.
-
 - Run the ACP server directly as `pi-acp`; the adapter loads the Pi SDK from your Pi
   installation and never goes through the `pi` command
-- `install.sh` puts a `pi-acp` launcher in `~/.local/bin` instead of wrapping `pi`; it backs up
-  a foreign `pi-acp`, and removes the old 0.1.0 `pi` wrapper on upgrade
+- `install.sh` puts a `pi-acp` launcher in `~/.local/bin` instead of wrapping `pi`; installing
+  overwrites an existing `pi-acp` and `--uninstall` deletes it (no backups, no `--yes`, no old
+  0.1.0 `pi` wrapper cleanup)
 - Default install directory is `$XDG_DATA_HOME/pi-acp` (`~/.local/share/pi-acp`), not Pi's
   `extensions` directory
 - `bin/pi-acp` launcher: resolves the agent dir and managed Pi install, uses the managed node
   when `node` is not on `PATH`, and runs `dist/bin.js` or the TypeScript sources
 - `typebox` is a runtime dependency so a checkout runs without a build step
-- Removed the `pi acp` subcommand, the `--acp` flag, and the in-process plugin server; the Pi
-  extension now only provides the `/acp` help command
+- Removed the `pi acp` subcommand, the `--acp` flag, the in-process plugin server, and the Pi
+  extension itself
 - Client configuration is `command: "pi-acp"` with no args
 
 ## [0.1.0]
