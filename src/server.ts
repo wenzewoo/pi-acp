@@ -54,7 +54,9 @@ export async function writeFdAll(fd: number, buffer: Buffer): Promise<void> {
       continue;
     }
     if (!isTransientWriteError(error)) throw error;
-    logDebug(`stdout backpressure (${errorMessage(error)}); retrying ${buffer.length - offset} bytes`);
+    logDebug(
+      `stdout backpressure (${errorMessage(error)}); retrying ${buffer.length - offset} bytes`,
+    );
     await new Promise<void>((resolve) => setTimeout(resolve, TRANSIENT_WRITE_RETRY_MS));
   }
 }

@@ -55,13 +55,18 @@ export function createDelegatedTools(options: DelegationOptions): ToolDefinition
   const tools: ToolDefinition[] = [];
 
   const readViaClient = async (absolutePath: string): Promise<Buffer> => {
-    if (!isTextLike(absolutePath) || (await piSdk.detectSupportedImageMimeTypeFromFile(absolutePath)))
+    if (
+      !isTextLike(absolutePath) ||
+      (await piSdk.detectSupportedImageMimeTypeFromFile(absolutePath))
+    )
       return readFile(absolutePath);
     try {
       const response = await conn.readTextFile({ sessionId, path: absolutePath });
       return Buffer.from(response.content, "utf8");
     } catch (error: unknown) {
-      logDebug(`fs/read_text_file failed for ${absolutePath}; falling back to disk: ${String(error)}`);
+      logDebug(
+        `fs/read_text_file failed for ${absolutePath}; falling back to disk: ${String(error)}`,
+      );
       return readFile(absolutePath);
     }
   };
@@ -125,7 +130,9 @@ export function createDelegatedTools(options: DelegationOptions): ToolDefinition
         // ACP terminals cannot send stdin to legacy WSL bash; retain pi execution there.
         if (shell.commandTransport === "stdin")
           return bash.execute(toolCallId, params, signal, onUpdate, ctx);
-        const command = options.commandPrefix ? `${options.commandPrefix}\n${input.command}` : input.command;
+        const command = options.commandPrefix
+          ? `${options.commandPrefix}\n${input.command}`
+          : input.command;
         const handle = await conn.createTerminal({
           sessionId,
           command: shell.shell,
@@ -171,7 +178,9 @@ export function createDelegatedTools(options: DelegationOptions): ToolDefinition
             exitCode !== null && exitCode !== 0 ? `\n\nCommand exited with code ${exitCode}` : ""
           }`;
           if ((exitCode !== null && exitCode !== 0) || killed) {
-            throw new Error(text.length > 0 ? text : `Command exited with code ${String(exitCode)}`);
+            throw new Error(
+              text.length > 0 ? text : `Command exited with code ${String(exitCode)}`,
+            );
           }
           return {
             content: [{ type: "text", text: text.length > 0 ? text : "(no output)" }],

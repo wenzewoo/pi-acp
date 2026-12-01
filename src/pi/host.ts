@@ -18,7 +18,12 @@ import {
   PI_PACKAGE_NAME,
   readManifest,
 } from "./paths.ts";
-import { PiLocationError, resolvePiPackage, type PiCandidate, type PiRejection } from "./resolve.ts";
+import {
+  PiLocationError,
+  resolvePiPackage,
+  type PiCandidate,
+  type PiRejection,
+} from "./resolve.ts";
 
 /**
  * The Pi versions this adapter supports. Mirrors the `peerDependencies` range
@@ -78,7 +83,9 @@ export interface LoadPiOptions {
  * when the found version is outside `PI_SUPPORTED_RANGE`. Neither falls back
  * to another copy.
  */
-export async function loadPiHost(options: LoadPiOptions = {}): Promise<PiInstallation & { api: PiApi }> {
+export async function loadPiHost(
+  options: LoadPiOptions = {},
+): Promise<PiInstallation & { api: PiApi }> {
   let selected: PiCandidate | undefined;
   let rejections: PiRejection[] = [];
   try {
@@ -149,9 +156,13 @@ export function readPiVersion(packageDir: string): string | undefined {
 /** The ESM entry point of a Pi installation. */
 export function resolvePiEntry(packageDir: string): string {
   const manifest = readManifest(join(packageDir, "package.json")) as
-    { exports?: Record<string, unknown>; module?: string; main?: string } | undefined;
+    | { exports?: Record<string, unknown>; module?: string; main?: string }
+    | undefined;
   const target =
-    pickExportTarget(manifest?.exports?.["."]) ?? manifest?.module ?? manifest?.main ?? "./index.js";
+    pickExportTarget(manifest?.exports?.["."]) ??
+    manifest?.module ??
+    manifest?.main ??
+    "./index.js";
   return join(packageDir, target);
 }
 
@@ -200,8 +211,8 @@ function installHint(): string[] {
     `Supported versions: ${PI_SUPPORTED_RANGE}.`,
     "",
     "Install the version you want:",
-    "  npm install @earendil-works/pi-coding-agent@1.5.2      # in your project",
-    "  npm install -g @earendil-works/pi-coding-agent@1.5.2   # globally",
+    "  npm install @earendil-works/pi-coding-agent@^1    # in your project",
+    "  npm install -g @earendil-works/pi-coding-agent@^1 # globally",
     "",
     "Or point at an existing installation:",
     "  pi acp --pi-package-dir <dir>",

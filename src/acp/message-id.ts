@@ -20,7 +20,10 @@ function isAssistantEntry(entry: SessionEntry): entry is SessionMessageEntry {
 }
 
 /** Id for an assistant entry already stored in `entries` (file order). */
-export function assistantAcpMessageId(entry: SessionMessageEntry, entries: readonly SessionEntry[]): string {
+export function assistantAcpMessageId(
+  entry: SessionMessageEntry,
+  entries: readonly SessionEntry[],
+): string {
   let ordinal = 0;
   for (const candidate of entries) {
     if (!isAssistantEntry(candidate) || candidate.parentId !== entry.parentId) continue;
@@ -34,7 +37,10 @@ export function assistantAcpMessageId(entry: SessionMessageEntry, entries: reado
  * Id for the assistant message that is about to stream. `parentId` is the
  * current leaf, persisted before `message_start`.
  */
-export function nextAssistantMessageId(parentId: string | null, entries: readonly SessionEntry[]): string {
+export function nextAssistantMessageId(
+  parentId: string | null,
+  entries: readonly SessionEntry[],
+): string {
   let ordinal = 0;
   for (const entry of entries) {
     if (isAssistantEntry(entry) && entry.parentId === parentId) ordinal += 1;

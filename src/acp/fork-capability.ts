@@ -30,7 +30,8 @@ export function mergeCapabilityMeta(
   const merged: Record<string, unknown> = { ...base };
   for (const [key, value] of Object.entries(extra)) {
     const current = merged[key];
-    merged[key] = isRecord(current) && isRecord(value) ? mergeCapabilityMeta(current, value) : value;
+    merged[key] =
+      isRecord(current) && isRecord(value) ? mergeCapabilityMeta(current, value) : value;
   }
   return merged;
 }

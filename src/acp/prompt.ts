@@ -56,7 +56,10 @@ export interface ConvertPromptOptions {
   images?: boolean;
 }
 
-export function convertPrompt(blocks: ContentBlock[], options: ConvertPromptOptions = {}): ConvertedPrompt {
+export function convertPrompt(
+  blocks: ContentBlock[],
+  options: ConvertPromptOptions = {},
+): ConvertedPrompt {
   const parts: string[] = [];
   const display: string[] = [];
   const images: ImageContent[] = [];
@@ -69,7 +72,9 @@ export function convertPrompt(blocks: ContentBlock[], options: ConvertPromptOpti
         break;
       case "resource_link": {
         const path = resourcePath(block.uri);
-        parts.push(`\n[resource_link name=${JSON.stringify(block.name)} path=${JSON.stringify(path)}]\n`);
+        parts.push(
+          `\n[resource_link name=${JSON.stringify(block.name)} path=${JSON.stringify(path)}]\n`,
+        );
         display.push(`@${block.name}`);
         break;
       }

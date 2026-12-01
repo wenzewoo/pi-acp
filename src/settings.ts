@@ -59,7 +59,8 @@ export function resolveSettings(argv: readonly string[]): Settings {
 
   const take = (index: number, flag: string): string => {
     const value = argv[index + 1];
-    if (value === undefined || value.startsWith("--")) throw new SettingsError(`${flag} requires a value`);
+    if (value === undefined || value.startsWith("--"))
+      throw new SettingsError(`${flag} requires a value`);
     return value;
   };
 
@@ -107,7 +108,8 @@ export function resolveSettings(argv: readonly string[]): Settings {
   }
 
   return {
-    agentDir: agentDir !== undefined ? (isAbsolute(agentDir) ? agentDir : resolve(agentDir)) : undefined,
+    agentDir:
+      agentDir !== undefined ? (isAbsolute(agentDir) ? agentDir : resolve(agentDir)) : undefined,
     model,
     piPackageDir:
       piPackageDir !== undefined
@@ -119,6 +121,10 @@ export function resolveSettings(argv: readonly string[]): Settings {
     delegation,
     approvals,
     sessionDir:
-      sessionDir !== undefined ? (isAbsolute(sessionDir) ? sessionDir : resolve(sessionDir)) : undefined,
+      sessionDir !== undefined
+        ? isAbsolute(sessionDir)
+          ? sessionDir
+          : resolve(sessionDir)
+        : undefined,
   };
 }

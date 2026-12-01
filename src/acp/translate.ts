@@ -242,7 +242,12 @@ export class SessionProjection {
       case "message_end":
         return this.onMessageEnd(event.message);
       case "tool_execution_start":
-        return this.onToolStart(event.toolCallId, event.toolName, event.args, event.parentToolCallId);
+        return this.onToolStart(
+          event.toolCallId,
+          event.toolName,
+          event.args,
+          event.parentToolCallId,
+        );
       case "tool_execution_update":
         return this.onToolUpdate(event.toolCallId, event.partialResult);
       case "tool_execution_end":
@@ -261,7 +266,11 @@ export class SessionProjection {
           : [];
       case "compaction_end": {
         if (!this.compactionSupported) return [];
-        const status = event.aborted ? "cancelled" : event.result === undefined ? "failed" : "completed";
+        const status = event.aborted
+          ? "cancelled"
+          : event.result === undefined
+            ? "failed"
+            : "completed";
         const summary = event.result?.summary;
         return [
           {
@@ -496,7 +505,9 @@ export class SessionProjection {
       owner !== undefined || state.parentToolCallId !== undefined
         ? piMeta({
             ...(owner !== undefined ? { extension: owner } : {}),
-            ...(state.parentToolCallId !== undefined ? { parentToolCallId: state.parentToolCallId } : {}),
+            ...(state.parentToolCallId !== undefined
+              ? { parentToolCallId: state.parentToolCallId }
+              : {}),
           })
         : undefined;
     const meta = {
@@ -536,7 +547,12 @@ export class SessionProjection {
     return undefined;
   }
 
-  private onToolStart(id: string, name: string, args: unknown, parentToolCallId?: string): SessionUpdate[] {
+  private onToolStart(
+    id: string,
+    name: string,
+    args: unknown,
+    parentToolCallId?: string,
+  ): SessionUpdate[] {
     let line: number | undefined;
     let snapshot: OpenToolCall["snapshot"];
     if (isFileMutationTool(name) && this.files !== undefined) {
@@ -597,7 +613,9 @@ export class SessionProjection {
     if (isShellTool(state.name)) {
       if (state.clientTerminalId !== undefined) return []; // the client streams its own terminal
       const text = toolResultText(partial);
-      const delta = text.startsWith(state.shellOutputSent) ? text.slice(state.shellOutputSent.length) : text;
+      const delta = text.startsWith(state.shellOutputSent)
+        ? text.slice(state.shellOutputSent.length)
+        : text;
       state.shellOutputSent = text;
       if (state.displayTerminal) {
         if (delta.length === 0) return [];
@@ -647,7 +665,9 @@ export class SessionProjection {
         sessionUpdate: "tool_call_update",
         toolCallId: id,
         status,
-        ...(text.length > 0 ? { content: [{ type: "content", content: { type: "text", text } }] } : {}),
+        ...(text.length > 0
+          ? { content: [{ type: "content", content: { type: "text", text } }] }
+          : {}),
         rawOutput: result,
       });
       return updates;
@@ -685,7 +705,11 @@ export class SessionProjection {
         toolCallId: id,
         status,
         ...(text.length > 0
-          ? { content: [{ type: "content", content: { type: "text", text: fenceShellOutput(text) } }] }
+          ? {
+              content: [
+                { type: "content", content: { type: "text", text: fenceShellOutput(text) } },
+              ],
+            }
           : {}),
         rawOutput: result,
       });
@@ -694,9 +718,17 @@ export class SessionProjection {
 
     const content: ToolCallContent[] = [];
     let locations: ToolCallLocation[] | undefined;
-    if (isFileMutationTool(name) && !isError && state.snapshot !== undefined && this.files !== undefined) {
+    if (
+      isFileMutationTool(name) &&
+      !isError &&
+      state.snapshot !== undefined &&
+      this.files !== undefined
+    ) {
       const newText = this.files.read(state.snapshot.path);
-      if (newText !== null && (state.snapshot.oldText === null || newText !== state.snapshot.oldText)) {
+      if (
+        newText !== null &&
+        (state.snapshot.oldText === null || newText !== state.snapshot.oldText)
+      ) {
         const stats = diffStats(state.snapshot.oldText, newText);
         const kind = state.snapshot.oldText === null ? "add" : "update";
         content.push({
@@ -722,8 +754,11 @@ export class SessionProjection {
     if (content.length === 0) {
       const diffText = typeof details["diff"] === "string" ? details["diff"] : undefined;
       const shown =
-        isFileMutationTool(name) && diffText !== undefined && diffText.trim().length > 0 ? diffText : text;
-      if (shown.length > 0) content.push({ type: "content", content: { type: "text", text: shown } });
+        isFileMutationTool(name) && diffText !== undefined && diffText.trim().length > 0
+          ? diffText
+          : text;
+      if (shown.length > 0)
+        content.push({ type: "content", content: { type: "text", text: shown } });
     }
     for (const image of toolResultImages(result)) {
       content.push({

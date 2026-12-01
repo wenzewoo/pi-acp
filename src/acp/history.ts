@@ -30,7 +30,8 @@ export interface ReplayResult {
 }
 
 function userContentToBlocks(content: UserMessage["content"]): ContentBlock[] {
-  if (typeof content === "string") return content.length > 0 ? [{ type: "text", text: content }] : [];
+  if (typeof content === "string")
+    return content.length > 0 ? [{ type: "text", text: content }] : [];
   const blocks: ContentBlock[] = [];
   for (const block of content) {
     if (block.type === "text") {
@@ -56,7 +57,8 @@ export function buildReplay(
   for (const entry of entries) {
     switch (entry.type) {
       case "session_info":
-        if (typeof entry.name === "string" && entry.name.trim().length > 0) title = entry.name.trim();
+        if (typeof entry.name === "string" && entry.name.trim().length > 0)
+          title = entry.name.trim();
         break;
       case "message": {
         const message = entry.message as { role?: string };
@@ -127,14 +129,18 @@ export function buildReplay(
           const content: ToolCallContent[] = [];
           if (isShellTool(name)) {
             if (text.length > 0)
-              content.push({ type: "content", content: { type: "text", text: fenceShellOutput(text) } });
+              content.push({
+                type: "content",
+                content: { type: "text", text: fenceShellOutput(text) },
+              });
           } else {
             const diffText = typeof details["diff"] === "string" ? details["diff"] : undefined;
             const shown =
               isFileMutationTool(name) && diffText !== undefined && diffText.trim().length > 0
                 ? diffText
                 : text;
-            if (shown.length > 0) content.push({ type: "content", content: { type: "text", text: shown } });
+            if (shown.length > 0)
+              content.push({ type: "content", content: { type: "text", text: shown } });
           }
           for (const image of toolResultImages(result)) {
             content.push({
@@ -158,7 +164,11 @@ export function buildReplay(
             toolCallId: result.toolCallId,
             status,
             ...(content.length > 0 ? { content } : {}),
-            rawOutput: { content: result.content, details: result.details, isError: result.isError },
+            rawOutput: {
+              content: result.content,
+              details: result.details,
+              isError: result.isError,
+            },
           });
         } else if (message.role === "bashExecution") {
           const bash = entry.message as {
@@ -181,11 +191,16 @@ export function buildReplay(
             sessionUpdate: "tool_call_update",
             toolCallId,
             status:
-              bash.cancelled || (bash.exitCode !== undefined && bash.exitCode !== 0) ? "failed" : "completed",
+              bash.cancelled || (bash.exitCode !== undefined && bash.exitCode !== 0)
+                ? "failed"
+                : "completed",
             ...(bash.output.length > 0
               ? {
                   content: [
-                    { type: "content", content: { type: "text", text: fenceShellOutput(bash.output) } },
+                    {
+                      type: "content",
+                      content: { type: "text", text: fenceShellOutput(bash.output) },
+                    },
                   ],
                 }
               : {}),

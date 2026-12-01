@@ -64,7 +64,12 @@ export function parseMcpToolName(name: string): { server: string; tool: string }
   return { server: rest.slice(0, index), tool: rest.slice(index + 2) };
 }
 
-export function classifyToolCall(name: string, args: unknown, cwd: string, line?: number): ToolCallFacts {
+export function classifyToolCall(
+  name: string,
+  args: unknown,
+  cwd: string,
+  line?: number,
+): ToolCallFacts {
   const record = asRecord(args);
   const absPath = absoluteToolPath(record, cwd);
   const displayPath = toolPath(record);
@@ -86,11 +91,17 @@ export function classifyToolCall(name: string, args: unknown, cwd: string, line?
       return facts("edit", displayPath !== undefined ? `Edit ${displayPath}` : "Edit file");
     case "grep": {
       const pattern = asString(record["pattern"]);
-      return facts("search", pattern !== undefined ? `Search for '${firstLine(pattern, 50)}'` : "Search");
+      return facts(
+        "search",
+        pattern !== undefined ? `Search for '${firstLine(pattern, 50)}'` : "Search",
+      );
     }
     case "find": {
       const pattern = asString(record["pattern"]);
-      return facts("search", pattern !== undefined ? `Find ${firstLine(pattern, 50)}` : "Find files");
+      return facts(
+        "search",
+        pattern !== undefined ? `Find ${firstLine(pattern, 50)}` : "Find files",
+      );
     }
     case "ls":
       return facts("search", displayPath !== undefined ? `List ${displayPath}` : "List directory");
@@ -141,7 +152,11 @@ export function toolResultImages(result: unknown): ToolResultImage[] {
   const images: ToolResultImage[] = [];
   for (const block of content) {
     const b = asRecord(block);
-    if (b["type"] === "image" && typeof b["data"] === "string" && typeof b["mimeType"] === "string") {
+    if (
+      b["type"] === "image" &&
+      typeof b["data"] === "string" &&
+      typeof b["mimeType"] === "string"
+    ) {
       images.push({ data: b["data"], mimeType: b["mimeType"] });
     }
   }
@@ -192,7 +207,8 @@ export interface DiffStats {
  * add/delete badges closely enough.
  */
 export function diffStats(oldText: string | null, newText: string): DiffStats {
-  const split = (text: string): string[] => (text.length === 0 ? [] : text.replace(/\n$/, "").split("\n"));
+  const split = (text: string): string[] =>
+    text.length === 0 ? [] : text.replace(/\n$/, "").split("\n");
   const newLines = split(newText);
   if (oldText === null) return { added: newLines.length, removed: 0 };
   const oldLines = split(oldText);

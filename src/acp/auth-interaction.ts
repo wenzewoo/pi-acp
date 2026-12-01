@@ -48,7 +48,9 @@ export class AuthFlowCancelled extends Error {
 function acceptedContent(response: CreateElicitationResponse): Record<string, unknown> | undefined {
   if (response.action !== "accept") return undefined;
   const content = (response as { content?: unknown }).content;
-  return content !== null && typeof content === "object" ? (content as Record<string, unknown>) : {};
+  return content !== null && typeof content === "object"
+    ? (content as Record<string, unknown>)
+    : {};
 }
 
 function deviceCodeMessage(event: Extract<AuthEvent, { type: "device_code" }>): string {
@@ -141,9 +143,10 @@ export function createAcpAuthInteraction(deps: AuthInteractionDeps): AcpAuthInte
             setTimeout(() => {
               if (pendingUrl?.url !== event.url) return;
               pendingUrl = undefined;
-              void form(`${message}\n\n${event.url}`, {}, [], { event: "auth_url", url: event.url }).catch(
-                () => undefined,
-              );
+              void form(`${message}\n\n${event.url}`, {}, [], {
+                event: "auth_url",
+                url: event.url,
+              }).catch(() => undefined);
             }, 50);
           } else {
             logWarn(`login[${provider}]: open ${event.url} to continue`);
@@ -157,7 +160,9 @@ export function createAcpAuthInteraction(deps: AuthInteractionDeps): AcpAuthInte
           openUrl(event.verificationUri, message, {
             event: "device_code",
             userCode: event.userCode,
-            ...(event.intervalSeconds !== undefined ? { intervalSeconds: event.intervalSeconds } : {}),
+            ...(event.intervalSeconds !== undefined
+              ? { intervalSeconds: event.intervalSeconds }
+              : {}),
           });
         } else if (deps.formElicitation) {
           void form(message, {}, [], {
@@ -197,7 +202,9 @@ export function createAcpAuthInteraction(deps: AuthInteractionDeps): AcpAuthInte
               oneOf: request.options.map((option) => ({
                 const: option.id,
                 title:
-                  option.description !== undefined ? `${option.label} — ${option.description}` : option.label,
+                  option.description !== undefined
+                    ? `${option.label} — ${option.description}`
+                    : option.label,
               })),
             },
           },
@@ -218,7 +225,9 @@ export function createAcpAuthInteraction(deps: AuthInteractionDeps): AcpAuthInte
         const url = pendingUrl;
         pendingUrl = undefined;
         const message =
-          url !== undefined ? `${url.instructions ?? request.message}\n\n${url.url}` : request.message;
+          url !== undefined
+            ? `${url.instructions ?? request.message}\n\n${url.url}`
+            : request.message;
         const response = await form(
           message,
           {
@@ -239,7 +248,9 @@ export function createAcpAuthInteraction(deps: AuthInteractionDeps): AcpAuthInte
       case "text":
       case "secret": {
         if (!deps.formElicitation)
-          throw new Error(`login needs user input (${request.message}); the client cannot show forms`);
+          throw new Error(
+            `login needs user input (${request.message}); the client cannot show forms`,
+          );
         const response = await form(
           request.message,
           {

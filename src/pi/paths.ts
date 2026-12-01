@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 export const PI_PACKAGE_NAME = "@earendil-works/pi-coding-agent";
 
 /** This package's own name (used to find our package.json from a source file). */
-export const ADAPTER_PACKAGE_NAME = "pi-acp";
+export const ADAPTER_PACKAGE_NAME = "@wenzewoo/pi-acp";
 
 export interface PackageManifest {
   name?: string;

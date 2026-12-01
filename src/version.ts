@@ -16,7 +16,7 @@ function readOwnPackage(): { name: string; version: string } {
     }
     dir = dirname(dir);
   }
-  return { name: "pi-acp", version: "0.0.0" };
+  return { name: "@wenzewoo/pi-acp", version: "0.0.0" };
 }
 
 const pkg = readOwnPackage();

@@ -120,7 +120,8 @@ export function isInside(parent: string, child: string): boolean {
   const prefix =
     from.endsWith("/") || from.endsWith("\\") ? from : `${from}${isWindowsPath(from) ? "\\" : "/"}`;
   return (
-    to.startsWith(prefix) && (isWindowsPath(to) ? to.toLowerCase().startsWith(prefix.toLowerCase()) : true)
+    to.startsWith(prefix) &&
+    (isWindowsPath(to) ? to.toLowerCase().startsWith(prefix.toLowerCase()) : true)
   );
 }
 
@@ -213,7 +214,9 @@ function readTextSafe(file: string): string | undefined {
  */
 export function packageDirFromText(text: string, executableDir?: string): string | undefined {
   const expanded =
-    executableDir === undefined ? text : text.replace(/%~dp0/gi, executableDir.replace(/\\/g, "\\\\"));
+    executableDir === undefined
+      ? text
+      : text.replace(/%~dp0/gi, executableDir.replace(/\\/g, "\\\\"));
   const match = /([^\s"'<>]*?)([/\\])@earendil-works([/\\])pi-coding-agent/.exec(expanded);
   if (match === null) return undefined;
   const prefix = match[1] ?? "";

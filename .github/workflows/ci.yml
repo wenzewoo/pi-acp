@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19.0
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run format:check
+      - run: npm run build
+      - name: Check shell scripts
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck install.sh bin/pi-acp-launch.sh
+      - name: Installer dry run
+        run: |
+          ./install.sh --source git --dry-run --yes --dir "$RUNNER_TEMP/pi-acp" --prefix "$RUNNER_TEMP/prefix"
+          ./install.sh --source npm --dry-run --yes --dir "$RUNNER_TEMP/pi-acp" --prefix "$RUNNER_TEMP/prefix"
+          ./install.sh --source npm --dry-run --yes --prefix "$RUNNER_TEMP/prefix" --no-wrapper

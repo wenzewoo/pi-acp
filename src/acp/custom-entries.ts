@@ -43,7 +43,11 @@ export function customMessageUpdate(message: CustomMessageLike, entryId?: string
   };
 }
 
-export function customEntryUpdate(customType: string, data: unknown, entryId?: string): SessionUpdate {
+export function customEntryUpdate(
+  customType: string,
+  data: unknown,
+  entryId?: string,
+): SessionUpdate {
   const payload = data === undefined ? undefined : sanitizePayload(data);
   return {
     sessionUpdate: "session_info_update",

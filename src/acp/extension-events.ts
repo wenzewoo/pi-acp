@@ -22,7 +22,13 @@ import type { EventBus, EventBusController } from "@earendil-works/pi-coding-age
 import { piSdk } from "../pi/api.ts";
 
 export type InferredPhase =
-  "started" | "update" | "completed" | "failed" | "cancelled" | "request" | "response";
+  | "started"
+  | "update"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "request"
+  | "response";
 
 export interface ExtensionEventFacts {
   channel: string;
@@ -38,8 +44,29 @@ export interface ExtensionEventFacts {
 }
 
 const PHASE_WORDS: Record<InferredPhase, readonly string[]> = {
-  started: ["started", "start", "spawned", "spawn", "created", "create", "begin", "began", "opened", "open"],
-  update: ["update", "updated", "progress", "status", "delta", "tick", "heartbeat", "busy", "notice"],
+  started: [
+    "started",
+    "start",
+    "spawned",
+    "spawn",
+    "created",
+    "create",
+    "begin",
+    "began",
+    "opened",
+    "open",
+  ],
+  update: [
+    "update",
+    "updated",
+    "progress",
+    "status",
+    "delta",
+    "tick",
+    "heartbeat",
+    "busy",
+    "notice",
+  ],
   completed: [
     "complete",
     "completed",
@@ -87,7 +114,10 @@ export function inferPhase(name: string): InferredPhase | undefined {
   // Trailing token first, then earlier ones (`slash:started` vs `async-started-late`).
   for (let i = tokens.length - 1; i >= 0; i -= 1) {
     const token = tokens[i]!;
-    for (const [phase, words] of Object.entries(PHASE_WORDS) as [InferredPhase, readonly string[]][]) {
+    for (const [phase, words] of Object.entries(PHASE_WORDS) as [
+      InferredPhase,
+      readonly string[],
+    ][]) {
       if (words.includes(token)) return phase;
     }
   }
@@ -182,7 +212,9 @@ export interface TappedEventBus extends EventBusController {
  * An `EventBus` for `resourceLoaderOptions.eventBus` that observes every emit.
  * The observer must not throw; failures are swallowed so extensions never see them.
  */
-export function createTappedEventBus(observe: (channel: string, data: unknown) => void): TappedEventBus {
+export function createTappedEventBus(
+  observe: (channel: string, data: unknown) => void,
+): TappedEventBus {
   const inner: EventBusController = piSdk.createEventBus();
   return {
     emit(channel, data) {

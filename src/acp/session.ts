@@ -31,9 +31,23 @@ import type { Settings } from "../settings.ts";
 import { availableCommandsFor } from "./commands.ts";
 import { buildConfigOptions, CONFIG_APPROVALS, findModel, modelValue } from "./config-options.ts";
 import { createDelegatedTools, type DelegationCapabilities } from "./delegation.ts";
-import { authRequired, classifyFailure, internalError, invalidParams, looksLikeAuthError } from "./errors.ts";
-import { createTappedEventBus, describeExtensionEvent, type TappedEventBus } from "./extension-events.ts";
-import { extensionInventory, toolOwnerLookup, type ExtensionInventoryEntry } from "./extension-inventory.ts";
+import {
+  authRequired,
+  classifyFailure,
+  internalError,
+  invalidParams,
+  looksLikeAuthError,
+} from "./errors.ts";
+import {
+  createTappedEventBus,
+  describeExtensionEvent,
+  type TappedEventBus,
+} from "./extension-events.ts";
+import {
+  extensionInventory,
+  toolOwnerLookup,
+  type ExtensionInventoryEntry,
+} from "./extension-inventory.ts";
 import { buildReplay } from "./history.ts";
 import { nextAssistantMessageId } from "./message-id.ts";
 import { piMeta } from "./meta.ts";
@@ -125,10 +139,13 @@ function readFileOrNull(path: string): string | null {
 }
 
 /** Placeholder theme for extensions that read `ctx.ui.theme` outside the TUI. */
-function stubTheme(): AgentSession["resourceLoader"] extends { getThemes(): { themes: (infer T)[] } }
+function stubTheme(): AgentSession["resourceLoader"] extends {
+  getThemes(): { themes: (infer T)[] };
+}
   ? T
   : never {
-  const identity = (_: unknown, text?: string): string => (typeof text === "string" ? text : String(_));
+  const identity = (_: unknown, text?: string): string =>
+    typeof text === "string" ? text : String(_);
   return new Proxy(
     {},
     {
@@ -203,7 +220,9 @@ export class PiAcpSession {
       cwd: options.cwd,
       // A delegated client terminal owns the presentation; the display-terminal
       // extension only applies when pi runs the command itself.
-      terminalOutput: options.features.delegation.terminal ? "none" : options.features.terminalOutput,
+      terminalOutput: options.features.delegation.terminal
+        ? "none"
+        : options.features.terminalOutput,
       files: { read: readFileOrNull },
       notices: options.features.notices,
       compaction: options.features.compaction,
@@ -246,7 +265,8 @@ export class PiAcpSession {
    * Same policy as a lifecycle request: absolute, not a filesystem root, not `$HOME`, at most 16.
    */
   addAdditionalDirectory(filePath: string): string[] {
-    if (!additionalDirectoriesSupported()) throw invalidParams("additionalDirectories are not available");
+    if (!additionalDirectoriesSupported())
+      throw invalidParams("additionalDirectories are not available");
     if (!this.scopeReady) throw invalidParams("workspace scope is not loaded");
     let next: string[];
     try {
@@ -258,7 +278,8 @@ export class PiAcpSession {
       if (error instanceof AdditionalDirectoriesError) throw invalidParams(error.message);
       throw error;
     }
-    const changed = !this.scope.enforced || !sameDirectories(next, this.scope.additionalDirectories);
+    const changed =
+      !this.scope.enforced || !sameDirectories(next, this.scope.additionalDirectories);
     this.scope.enforced = true;
     this.scope.setAdditional(next);
     if (changed) this.persistDirectoryRecord(next, true);
@@ -331,7 +352,8 @@ export class PiAcpSession {
                     cwd,
                     mode: () => this.approvalMode,
                     onDiagnostic: (message) => {
-                      if (!this.resourceDiagnostics.includes(message)) this.resourceDiagnostics.push(message);
+                      if (!this.resourceDiagnostics.includes(message))
+                        this.resourceDiagnostics.push(message);
                     },
                   }),
                 ]
@@ -681,7 +703,9 @@ export class PiAcpSession {
 
   private persistApprovalMode(): void {
     try {
-      this.session.sessionManager.appendCustomEntry(APPROVAL_MODE_ENTRY, { mode: this.approvalMode });
+      this.session.sessionManager.appendCustomEntry(APPROVAL_MODE_ENTRY, {
+        mode: this.approvalMode,
+      });
     } catch (error: unknown) {
       logDebug(`could not persist approval mode: ${errorMessage(error)}`);
     }
@@ -693,7 +717,8 @@ export class PiAcpSession {
       const entry = branch[index];
       if (entry?.type !== "custom" || entry.customType !== APPROVAL_MODE_ENTRY) continue;
       const data = entry.data as { mode?: unknown } | undefined;
-      if (typeof data?.mode === "string" && isApprovalMode(data.mode)) this.approvalMode = data.mode;
+      if (typeof data?.mode === "string" && isApprovalMode(data.mode))
+        this.approvalMode = data.mode;
       break;
     }
   }
@@ -724,7 +749,10 @@ export class PiAcpSession {
   }
 
   publishCommands(): void {
-    this.emit({ sessionUpdate: "available_commands_update", availableCommands: this.availableCommands() });
+    this.emit({
+      sessionUpdate: "available_commands_update",
+      availableCommands: this.availableCommands(),
+    });
   }
 
   publishConfigOptions(): void {
@@ -756,7 +784,11 @@ export class PiAcpSession {
     }
     const title = replay.title ?? this.session.sessionName;
     if (title !== undefined) {
-      this.emit({ sessionUpdate: "session_info_update", title, updatedAt: new Date().toISOString() });
+      this.emit({
+        sessionUpdate: "session_info_update",
+        title,
+        updatedAt: new Date().toISOString(),
+      });
     }
   }
 
@@ -764,7 +796,8 @@ export class PiAcpSession {
     const models = [...this.session.modelRuntime.getAvailableSnapshot()];
     const model = findModel(models, value);
     if (model === undefined) throw invalidParams(`unknown model: ${value}`);
-    if (this.session.model !== undefined && modelValue(this.session.model) === modelValue(model)) return;
+    if (this.session.model !== undefined && modelValue(this.session.model) === modelValue(model))
+      return;
     try {
       await this.session.setModel(model, { persist: true });
     } catch (error: unknown) {
@@ -775,7 +808,8 @@ export class PiAcpSession {
 
   setThinking(level: string): void {
     const levels = this.session.getAvailableThinkingLevels();
-    if (!(levels as string[]).includes(level)) throw invalidParams(`unknown thinking level: ${level}`);
+    if (!(levels as string[]).includes(level))
+      throw invalidParams(`unknown thinking level: ${level}`);
     this.session.setThinkingLevel(level as ThinkingLevel, { persist: true });
   }
 
@@ -914,7 +948,9 @@ export class PiAcpSession {
       // ignore
     }
     if (this.inflight !== undefined) this.settle();
-    await this.flush().catch((error: unknown) => logDebug(`close delivery failed: ${errorMessage(error)}`));
+    await this.flush().catch((error: unknown) =>
+      logDebug(`close delivery failed: ${errorMessage(error)}`),
+    );
     this.closed = true;
     this.unsubscribe?.();
     this.unsubscribe = undefined;

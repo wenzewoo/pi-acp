@@ -71,7 +71,9 @@ export async function runBuiltinCommand(
           "| | |",
           "|---|---|",
           ...rows.map(([key, value]) => `| ${key} | ${value} |`),
-          ...(diagnostics.length > 0 ? ["", "Diagnostics:", ...diagnostics.map((d) => `- ${d}`)] : []),
+          ...(diagnostics.length > 0
+            ? ["", "Diagnostics:", ...diagnostics.map((d) => `- ${d}`)]
+            : []),
         ].join("\n"),
       };
     }
@@ -129,10 +131,15 @@ export async function runBuiltinCommand(
     }
     case "autocompact": {
       const requested =
-        args.length === 0 || args.toLowerCase() === "toggle" ? !pi.autoCompactionEnabled : onOff(args);
+        args.length === 0 || args.toLowerCase() === "toggle"
+          ? !pi.autoCompactionEnabled
+          : onOff(args);
       if (requested === undefined) return { text: "usage: /autocompact on|off|toggle" };
       pi.setAutoCompactionEnabled(requested);
-      return { text: `auto-compaction ${requested ? "enabled" : "disabled"}`, refresh: { config: true } };
+      return {
+        text: `auto-compaction ${requested ? "enabled" : "disabled"}`,
+        refresh: { config: true },
+      };
     }
     case "name":
     case "rename": {
@@ -149,7 +156,9 @@ export async function runBuiltinCommand(
         text: [
           ...skills.map((skill) => `- **${skill.name}** — ${skill.description}`),
           "",
-          enabled ? "invoke with /skill:<name> <instructions>" : "skill commands are disabled in pi settings",
+          enabled
+            ? "invoke with /skill:<name> <instructions>"
+            : "skill commands are disabled in pi settings",
         ].join("\n"),
       };
     }
@@ -200,7 +209,8 @@ export async function runBuiltinCommand(
       const current = isSteering ? pi.steeringMode : pi.followUpMode;
       if (args.length === 0) return { text: `${name} mode: ${current}` };
       const mode = args.toLowerCase();
-      if (mode !== "all" && mode !== "one-at-a-time") return { text: `usage: /${name} all | one-at-a-time` };
+      if (mode !== "all" && mode !== "one-at-a-time")
+        return { text: `usage: /${name} all | one-at-a-time` };
       if (isSteering) pi.setSteeringMode(mode);
       else pi.setFollowUpMode(mode);
       return { text: `${name} mode → ${mode}` };
@@ -208,7 +218,9 @@ export async function runBuiltinCommand(
     case "queue": {
       if (args.toLowerCase() === "clear") {
         const cleared = pi.clearQueue();
-        return { text: `cleared ${cleared.steering.length + cleared.followUp.length} queued message(s)` };
+        return {
+          text: `cleared ${cleared.steering.length + cleared.followUp.length} queued message(s)`,
+        };
       }
       const steering = pi.getSteeringMessages();
       const followUp = pi.getFollowUpMessages();
@@ -245,7 +257,10 @@ export async function runBuiltinCommand(
             content: [
               {
                 type: "content",
-                content: { type: "text", text: `\`\`\`sh\n${output.replace(/\n+$/, "")}\n\`\`\`\n` },
+                content: {
+                  type: "text",
+                  text: `\`\`\`sh\n${output.replace(/\n+$/, "")}\n\`\`\`\n`,
+                },
               },
             ],
           });
@@ -258,10 +273,17 @@ export async function runBuiltinCommand(
           content: [
             {
               type: "content",
-              content: { type: "text", text: `\`\`\`sh\n${result.output.replace(/\n+$/, "")}\n\`\`\`\n` },
+              content: {
+                type: "text",
+                text: `\`\`\`sh\n${result.output.replace(/\n+$/, "")}\n\`\`\`\n`,
+              },
             },
           ],
-          rawOutput: { output: result.output, exitCode: result.exitCode, cancelled: result.cancelled },
+          rawOutput: {
+            output: result.output,
+            exitCode: result.exitCode,
+            cancelled: result.cancelled,
+          },
         });
         return { text: `exit ${result.exitCode ?? "?"}${result.cancelled ? " (cancelled)" : ""}` };
       } catch (error: unknown) {

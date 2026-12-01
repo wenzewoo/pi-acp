@@ -9,7 +9,15 @@
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { piSdk } from "../pi/api.ts";
 
-const THINKING_LEVELS = new Set<string>(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
+const THINKING_LEVELS = new Set<string>([
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+]);
 
 /** Old model id → current catalog id, matched on the id (not the provider). */
 const MODEL_ID_ALIASES: Readonly<Record<string, string>> = {
@@ -40,7 +48,8 @@ function aliasModelIds(value: string): string[] {
   const slash = value.indexOf("/");
   const provider = slash > 0 ? value.slice(0, slash) : undefined;
   const id = slash > 0 ? value.slice(slash + 1) : value;
-  const nextProvider = provider !== undefined ? (PROVIDER_ALIASES[provider] ?? provider) : undefined;
+  const nextProvider =
+    provider !== undefined ? (PROVIDER_ALIASES[provider] ?? provider) : undefined;
   const ids = new Set<string>([id]);
   const renamed = MODEL_ID_ALIASES[id];
   if (renamed !== undefined) ids.add(renamed);
@@ -70,11 +79,17 @@ export function resolveAliasedCliModel(options: {
   cliModel: string;
   modelRuntime: ModelRuntime;
 }): ReturnType<typeof piSdk.resolveCliModel> {
-  let last = piSdk.resolveCliModel({ cliModel: options.cliModel, modelRuntime: options.modelRuntime });
+  let last = piSdk.resolveCliModel({
+    cliModel: options.cliModel,
+    modelRuntime: options.modelRuntime,
+  });
   if (last.model !== undefined) return last;
   for (const candidate of modelReferenceCandidates(options.cliModel)) {
     if (candidate === options.cliModel) continue;
-    const resolved = piSdk.resolveCliModel({ cliModel: candidate, modelRuntime: options.modelRuntime });
+    const resolved = piSdk.resolveCliModel({
+      cliModel: candidate,
+      modelRuntime: options.modelRuntime,
+    });
     if (resolved.model !== undefined) return resolved;
     last = resolved;
   }

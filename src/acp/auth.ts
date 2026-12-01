@@ -122,13 +122,16 @@ export function buildAuthMethods(
           oauth.isSubscription === true
             ? `Use your ${oauth.name} subscription; the login happens in your browser`
             : `Sign in to ${oauth.name} in your browser`,
-        _meta: piMeta({ oauth: { provider: provider.id, subscription: oauth.isSubscription === true } }),
+        _meta: piMeta({
+          oauth: { provider: provider.id, subscription: oauth.isSubscription === true },
+        }),
       });
     }
   }
   for (const provider of providers) {
     if (provider.auth.apiKey === undefined) continue;
-    if (!FEATURED_PROVIDERS.includes(provider.id) && !modelRuntime.hasConfiguredAuth(provider.id)) continue;
+    if (!FEATURED_PROVIDERS.includes(provider.id) && !modelRuntime.hasConfiguredAuth(provider.id))
+      continue;
     methods.push({
       id: `${API_KEY_METHOD_PREFIX}${provider.id}`,
       name: `${provider.name} API key`,
@@ -198,7 +201,9 @@ function slugifyProviderId(name: string): string | undefined {
   return slug.length > 0 ? slug : undefined;
 }
 
-function gatewayModels(raw: unknown): { models: GatewayModel[] } | { models: undefined } | { error: string } {
+function gatewayModels(
+  raw: unknown,
+): { models: GatewayModel[] } | { models: undefined } | { error: string } {
   if (raw === undefined || raw === null) return { models: undefined };
   if (!Array.isArray(raw)) return { error: `${GATEWAY_META_HINT} — "models" must be an array` };
   const models: GatewayModel[] = [];
@@ -207,7 +212,11 @@ function gatewayModels(raw: unknown): { models: GatewayModel[] } | { models: und
       models.push({ id: entry });
       continue;
     }
-    if (entry === null || typeof entry !== "object" || typeof (entry as { id?: unknown }).id !== "string") {
+    if (
+      entry === null ||
+      typeof entry !== "object" ||
+      typeof (entry as { id?: unknown }).id !== "string"
+    ) {
       return { error: `${GATEWAY_META_HINT} — each model needs at least an "id"` };
     }
     models.push(entry as GatewayModel);
@@ -226,7 +235,8 @@ export function gatewayFromAuthenticate(
   if (meta === null || typeof meta !== "object") return undefined;
   const block = (meta as Record<string, unknown>)["gateway"];
   if (block === undefined || block === null) return undefined;
-  if (typeof block !== "object") return { error: `${GATEWAY_META_HINT} — the value must be an object` };
+  if (typeof block !== "object")
+    return { error: `${GATEWAY_META_HINT} — the value must be an object` };
   const record = block as Record<string, unknown>;
   const baseUrl = typeof record["baseUrl"] === "string" ? record["baseUrl"].trim() : "";
   if (!/^https?:\/\/.+/.test(baseUrl)) {
@@ -260,7 +270,9 @@ export function gatewayFromAuthenticate(
       : undefined;
   const provider = providerName === undefined ? "gateway" : slugifyProviderId(providerName);
   if (provider === undefined) {
-    return { error: `${GATEWAY_META_HINT} — "providerName" "${providerName}" does not contain a usable id` };
+    return {
+      error: `${GATEWAY_META_HINT} — "providerName" "${providerName}" does not contain a usable id`,
+    };
   }
   const api = record["api"];
   if (api !== undefined && (typeof api !== "string" || api.length === 0)) {

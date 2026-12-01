@@ -47,7 +47,8 @@ function withDialogOptions<T>(
       resolve(value);
     };
     const onAbort = (): void => finish(fallback);
-    const timer = opts?.timeout !== undefined ? setTimeout(() => finish(fallback), opts.timeout) : undefined;
+    const timer =
+      opts?.timeout !== undefined ? setTimeout(() => finish(fallback), opts.timeout) : undefined;
     opts?.signal?.addEventListener("abort", onAbort, { once: true });
     run().then(finish, (error: unknown) => {
       logDebug(`extension UI request failed: ${String(error)}`);
@@ -59,7 +60,9 @@ function withDialogOptions<T>(
 function acceptedContent(response: CreateElicitationResponse): Record<string, unknown> | undefined {
   if (response.action !== "accept") return undefined;
   const content = (response as { content?: unknown }).content;
-  return content !== null && typeof content === "object" ? (content as Record<string, unknown>) : {};
+  return content !== null && typeof content === "object"
+    ? (content as Record<string, unknown>)
+    : {};
 }
 
 export function createAcpUiContext(deps: UiContextDeps): ExtensionUIContext {
@@ -116,7 +119,10 @@ export function createAcpUiContext(deps: UiContextDeps): ExtensionUIContext {
               choice: {
                 type: "string",
                 title,
-                oneOf: options.map((option, index) => ({ const: `${CHOICE_PREFIX}${index}`, title: option })),
+                oneOf: options.map((option, index) => ({
+                  const: `${CHOICE_PREFIX}${index}`,
+                  title: option,
+                })),
               },
             },
             ["choice"],
@@ -130,7 +136,11 @@ export function createAcpUiContext(deps: UiContextDeps): ExtensionUIContext {
         const optionId = await requestChoice(
           title,
           "select",
-          options.map((name, index) => ({ optionId: `${CHOICE_PREFIX}${index}`, name, kind: "allow_once" })),
+          options.map((name, index) => ({
+            optionId: `${CHOICE_PREFIX}${index}`,
+            name,
+            kind: "allow_once",
+          })),
           { options },
         );
         if (optionId === undefined || !optionId.startsWith(CHOICE_PREFIX)) return undefined;
@@ -192,7 +202,13 @@ export function createAcpUiContext(deps: UiContextDeps): ExtensionUIContext {
       try {
         const response = await elicit(
           title,
-          { value: { type: "string", title, ...(prefill !== undefined ? { default: prefill } : {}) } },
+          {
+            value: {
+              type: "string",
+              title,
+              ...(prefill !== undefined ? { default: prefill } : {}),
+            },
+          },
           ["value"],
           { ui: "editor", title, ...(prefill !== undefined ? { prefill } : {}) },
         );

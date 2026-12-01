@@ -64,7 +64,11 @@ import { CONFIG_APPROVALS, CONFIG_MODEL, CONFIG_THINKING } from "./config-option
 import { delegationFromClient } from "./delegation.ts";
 import { authRequired, internalError, invalidParams, looksLikeAuthError } from "./errors.ts";
 import { acpInclusiveForkCapabilityMeta, mergeCapabilityMeta } from "./fork-capability.ts";
-import { forkInclusiveSession, forkPointNotFoundMessage, parseJetbrainsAirFork } from "./fork-point.ts";
+import {
+  forkInclusiveSession,
+  forkPointNotFoundMessage,
+  parseJetbrainsAirFork,
+} from "./fork-point.ts";
 import { piMeta, readPiMeta } from "./meta.ts";
 import { convertPrompt, UnsupportedPromptContentError } from "./prompt.ts";
 import type { RequestIdTracker } from "./request-ids.ts";
@@ -128,7 +132,8 @@ export class PiAcpAgent implements AcpAgent {
     this.conn = conn;
     this.settings = options.settings;
     this.requestIds = options.requestIds;
-    if (options.modelRuntime !== undefined) this.modelRuntimePromise = Promise.resolve(options.modelRuntime);
+    if (options.modelRuntime !== undefined)
+      this.modelRuntimePromise = Promise.resolve(options.modelRuntime);
   }
 
   private authMethodOptions(): AuthMethodOptions {
@@ -253,7 +258,8 @@ export class PiAcpAgent implements AcpAgent {
     const promise = (async () => {
       const modelRuntime = await this.modelRuntime();
       if (!isCurrent()) throw internalError("session open was superseded or closed");
-      const existing = params.sessionId !== undefined ? this.sessions.get(params.sessionId) : undefined;
+      const existing =
+        params.sessionId !== undefined ? this.sessions.get(params.sessionId) : undefined;
       if (existing !== undefined) {
         this.sessions.delete(params.sessionId!);
         await existing.close();
@@ -292,7 +298,8 @@ export class PiAcpAgent implements AcpAgent {
     const pi = session.session;
     const modelRuntime = await this.modelRuntime();
     if (pi.model !== undefined && modelRuntime.hasConfiguredAuth(pi.model.provider)) return;
-    if (pi.model !== undefined && (await modelRuntime.checkAuth(pi.model.provider)) !== undefined) return;
+    if (pi.model !== undefined && (await modelRuntime.checkAuth(pi.model.provider)) !== undefined)
+      return;
     const available = modelRuntime.getAvailableSnapshot();
     if (pi.model === undefined && available.length > 0) {
       await pi.setModel(available[0]!);
@@ -405,13 +412,21 @@ export class PiAcpAgent implements AcpAgent {
   }
 
   /** What the client just authenticated — reported back so the UI can show the active account. */
-  private authResult(modelRuntime: ModelRuntime, provider: string, kind: string): AuthenticateResponse {
+  private authResult(
+    modelRuntime: ModelRuntime,
+    provider: string,
+    kind: string,
+  ): AuthenticateResponse {
     return {
       _meta: piMeta({ auth: { provider, kind }, authStatus: computeAuthStatus(modelRuntime) }),
     };
   }
 
-  private async storeApiKey(modelRuntime: ModelRuntime, provider: string, apiKey: string): Promise<void> {
+  private async storeApiKey(
+    modelRuntime: ModelRuntime,
+    provider: string,
+    apiKey: string,
+  ): Promise<void> {
     try {
       await modelRuntime.login(provider, "api_key", {
         prompt: async () => apiKey,
@@ -521,7 +536,9 @@ export class PiAcpAgent implements AcpAgent {
         : {};
     const existing = providers[providerId];
     providers[providerId] = {
-      ...(typeof existing === "object" && existing !== null ? (existing as Record<string, unknown>) : {}),
+      ...(typeof existing === "object" && existing !== null
+        ? (existing as Record<string, unknown>)
+        : {}),
       ...patch,
     };
     try {
@@ -600,7 +617,8 @@ export class PiAcpAgent implements AcpAgent {
             typeof config === "object" &&
             (config.apiKey !== undefined ||
               Object.keys(config.headers ?? {}).some(
-                (name) => name.toLowerCase() === "authorization" || name.toLowerCase() === "x-api-key",
+                (name) =>
+                  name.toLowerCase() === "authorization" || name.toLowerCase() === "x-api-key",
               ))
           ) {
             removable.add(id);
@@ -665,7 +683,9 @@ export class PiAcpAgent implements AcpAgent {
   private async urlLogin(modelRuntime: ModelRuntime, provider: string): Promise<void> {
     const requestId = this.requestIds?.latestFor("authenticate");
     if (requestId === undefined) {
-      throw internalError("URL login needs the authenticate request id (request tracking is not wired)");
+      throw internalError(
+        "URL login needs the authenticate request id (request tracking is not wired)",
+      );
     }
     const providerName = modelRuntime.getProvider(provider)?.name ?? provider;
     const controller = new AbortController();
@@ -682,7 +702,10 @@ export class PiAcpAgent implements AcpAgent {
       if (error instanceof AuthFlowCancelled || controller.signal.aborted) {
         throw this.authError(modelRuntime, `login with ${providerName} was cancelled`);
       }
-      throw this.authError(modelRuntime, `login with ${providerName} failed: ${errorMessage(error)}`);
+      throw this.authError(
+        modelRuntime,
+        `login with ${providerName} failed: ${errorMessage(error)}`,
+      );
     } finally {
       clearTimeout(timer);
       controller.abort();
@@ -695,9 +718,14 @@ export class PiAcpAgent implements AcpAgent {
       throw invalidParams(`provider "${provider}" has no OAuth login`);
     const requestId = this.requestIds?.latestFor("authenticate");
     if (requestId === undefined)
-      throw internalError("OAuth login needs the authenticate request id (request tracking is not wired)");
+      throw internalError(
+        "OAuth login needs the authenticate request id (request tracking is not wired)",
+      );
     if (!this.features.urlElicitation && !this.features.formElicitation)
-      throw this.authError(modelRuntime, "OAuth login needs a client that supports URL or form elicitation");
+      throw this.authError(
+        modelRuntime,
+        "OAuth login needs a client that supports URL or form elicitation",
+      );
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AUTH_FLOW_TIMEOUT_MS);
     const interaction = createAcpAuthInteraction({
@@ -921,7 +949,9 @@ export class PiAcpAgent implements AcpAgent {
       ...(this.sessionDir !== undefined ? { sessionDir: this.sessionDir } : {}),
     });
     const offset =
-      params.cursor !== undefined && params.cursor !== null ? Number.parseInt(params.cursor, 10) : 0;
+      params.cursor !== undefined && params.cursor !== null
+        ? Number.parseInt(params.cursor, 10)
+        : 0;
     const start = Number.isFinite(offset) && offset > 0 ? offset : 0;
     const page = entries.slice(start, start + LIST_PAGE_SIZE);
     return {
@@ -931,7 +961,10 @@ export class PiAcpAgent implements AcpAgent {
   }
 
   async deleteSession(params: DeleteSessionRequest): Promise<void> {
-    this.openGenerations.set(params.sessionId, (this.openGenerations.get(params.sessionId) ?? 0) + 1);
+    this.openGenerations.set(
+      params.sessionId,
+      (this.openGenerations.get(params.sessionId) ?? 0) + 1,
+    );
     const live = this.sessions.get(params.sessionId);
     let file = live?.session.sessionFile;
     if (live !== undefined) {
@@ -949,7 +982,10 @@ export class PiAcpAgent implements AcpAgent {
   }
 
   async closeSession(params: CloseSessionRequest): Promise<void> {
-    this.openGenerations.set(params.sessionId, (this.openGenerations.get(params.sessionId) ?? 0) + 1);
+    this.openGenerations.set(
+      params.sessionId,
+      (this.openGenerations.get(params.sessionId) ?? 0) + 1,
+    );
     const live = this.sessions.get(params.sessionId);
     if (live === undefined) return;
     this.sessions.delete(params.sessionId);
@@ -984,7 +1020,9 @@ export class PiAcpAgent implements AcpAgent {
         slash.name === "login"
           ? "sign in through the client's authentication (ACP auth methods)"
           : "sign out through the client's logout (ACP `logout`)";
-      session.text(`"/${slash.name}" isn't available over ACP — ${directive}; credentials are unchanged.`);
+      session.text(
+        `"/${slash.name}" isn't available over ACP — ${directive}; credentials are unchanged.`,
+      );
       await session.flush();
       return { stopReason: "end_turn" };
     }
@@ -1077,7 +1115,10 @@ export class PiAcpAgent implements AcpAgent {
     return { configOptions: session.configOptions() };
   }
 
-  async extMethod(method: string, params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async extMethod(
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
     if (method === "_session/steering") return this.steering(params);
     if (method === "_pi/trust_project") return this.trustProject(params);
     if (method === ADD_DIRECTORY_METHOD) return this.addDirectory(params);
@@ -1105,7 +1146,9 @@ export class PiAcpAgent implements AcpAgent {
     if (typeof sessionId !== "string" || sessionId.length === 0)
       throw invalidParams("_session/steering requires a sessionId");
     const session = await this.requireOrRestore(sessionId);
-    const prompt = Array.isArray(params["prompt"]) ? (params["prompt"] as PromptRequest["prompt"]) : [];
+    const prompt = Array.isArray(params["prompt"])
+      ? (params["prompt"] as PromptRequest["prompt"])
+      : [];
     if (prompt.length === 0) throw invalidParams("empty prompt");
     let converted;
     try {
@@ -1143,7 +1186,8 @@ export class PiAcpAgent implements AcpAgent {
 
   /** `_pi/add_directory`: append one root to a live session and persist it. */
   private async addDirectory(params: Record<string, unknown>): Promise<Record<string, unknown>> {
-    if (!additionalDirectoriesSupported()) throw invalidParams("additionalDirectories are not available");
+    if (!additionalDirectoriesSupported())
+      throw invalidParams("additionalDirectories are not available");
     const sessionId = params["sessionId"];
     const path = params["path"];
     if (

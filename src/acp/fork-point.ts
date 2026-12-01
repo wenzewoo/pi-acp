@@ -9,15 +9,21 @@
  */
 
 import { createHash } from "node:crypto";
-import type { SessionEntry, SessionManager, SessionMessageEntry } from "@earendil-works/pi-coding-agent";
+import type {
+  SessionEntry,
+  SessionManager,
+  SessionMessageEntry,
+} from "@earendil-works/pi-coding-agent";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { piSdk } from "../pi/api.ts";
 import { assistantAcpMessageId } from "./message-id.ts";
 
 export const FORK_UNSUPPORTED_VERSION = "Unsupported jetbrains.air.fork version";
 export const FORK_MESSAGE_ID = "jetbrains.air.fork messageId must be a non-empty string";
-export const FORK_FINGERPRINT = "jetbrains.air.fork messageFingerprint must match sha256:<64 lowercase hex>";
-export const FORK_OCCURRENCE = "jetbrains.air.fork messageOccurrence must be a positive safe integer";
+export const FORK_FINGERPRINT =
+  "jetbrains.air.fork messageFingerprint must match sha256:<64 lowercase hex>";
+export const FORK_OCCURRENCE =
+  "jetbrains.air.fork messageOccurrence must be a positive safe integer";
 
 const FINGERPRINT_PATTERN = /^sha256:[0-9a-f]{64}$/;
 const SEGMENT_SUFFIX = /:segment:\d+$/;
@@ -126,7 +132,9 @@ function isForkableAssistant(entry: SessionEntry): entry is SessionMessageEntry 
   // Persisted assistant turns carry stopReason. A message still streaming is not
   // in the file. Subagent transcripts live in their own session files.
   return (
-    message.role === "assistant" && typeof message.stopReason === "string" && message.stopReason.length > 0
+    message.role === "assistant" &&
+    typeof message.stopReason === "string" &&
+    message.stopReason.length > 0
   );
 }
 
@@ -148,7 +156,9 @@ function pickByFingerprint(
 function timeOrdered(entries: readonly SessionEntry[]): SessionMessageEntry[] {
   return entries
     .map((entry, index) => ({ entry, index }))
-    .filter((item): item is { entry: SessionMessageEntry; index: number } => isForkableAssistant(item.entry))
+    .filter((item): item is { entry: SessionMessageEntry; index: number } =>
+      isForkableAssistant(item.entry),
+    )
     .sort((left, right) => {
       const byTime = left.entry.timestamp.localeCompare(right.entry.timestamp);
       return byTime !== 0 ? byTime : left.index - right.index;
@@ -164,10 +174,14 @@ function matchMessageId(
   for (const candidate of messageIdCandidates(request.messageId)) {
     const byEntryId = entries.find((entry) => entry.id === candidate);
     // Live ids are `<parentEntryId>:<ordinal>`, not the assistant entry id.
-    const found = byEntryId ?? entries.find((entry) => assistantAcpMessageId(entry, idScope) === candidate);
+    const found =
+      byEntryId ?? entries.find((entry) => assistantAcpMessageId(entry, idScope) === candidate);
     if (found === undefined) continue;
     // A hit whose text does not match the fingerprint is a stale id, not a match.
-    if (request.messageFingerprint !== undefined && fingerprintOf(found) !== request.messageFingerprint)
+    if (
+      request.messageFingerprint !== undefined &&
+      fingerprintOf(found) !== request.messageFingerprint
+    )
       continue;
     return found;
   }

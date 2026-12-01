@@ -23,7 +23,8 @@ export interface SessionIndexEntry {
 }
 
 function toEntry(info: PiSessionInfo): SessionIndexEntry {
-  const title = info.name?.trim() || info.firstMessage?.trim().split("\n", 1)[0]?.slice(0, 80) || undefined;
+  const title =
+    info.name?.trim() || info.firstMessage?.trim().split("\n", 1)[0]?.slice(0, 80) || undefined;
   return {
     sessionId: info.id,
     cwd: info.cwd,

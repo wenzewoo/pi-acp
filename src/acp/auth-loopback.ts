@@ -60,7 +60,9 @@ async function serveKeyPage(
       '<p class="note">This page is served by pi-acp over loopback only; ' +
       "the key is stored in pi's local credential store and never sent elsewhere.</p>",
   );
-  const done = page("<h1>Key received</h1><p>You can close this tab and return to your client.</p>");
+  const done = page(
+    "<h1>Key received</h1><p>You can close this tab and return to your client.</p>",
+  );
   const missing = page("<h1>No key entered</h1><p>Go back and paste your API key.</p>");
 
   const server = createServer((req, res) => {
@@ -79,7 +81,8 @@ async function serveKeyPage(
       const chunks: Buffer[] = [];
       req.on("data", (chunk: Buffer) => chunks.push(chunk));
       req.on("end", () => {
-        const key = new URLSearchParams(Buffer.concat(chunks).toString("utf8")).get("apiKey")?.trim() ?? "";
+        const key =
+          new URLSearchParams(Buffer.concat(chunks).toString("utf8")).get("apiKey")?.trim() ?? "";
         if (key.length === 0) {
           res.writeHead(400, { "content-type": "text/html; charset=utf-8" });
           res.end(missing);

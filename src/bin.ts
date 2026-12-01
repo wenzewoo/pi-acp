@@ -78,7 +78,10 @@ export async function main(argv: string[]): Promise<void> {
  * subprocess e2e test covers it); skipped on import so tests can call main() safely */
 try {
   const entry = process.argv[1];
-  if (entry !== undefined && realpathSync(resolve(entry)) === realpathSync(fileURLToPath(import.meta.url))) {
+  if (
+    entry !== undefined &&
+    realpathSync(resolve(entry)) === realpathSync(fileURLToPath(import.meta.url))
+  ) {
     main(process.argv.slice(2)).catch((error: unknown) => {
       logError(error instanceof Error ? (error.stack ?? error.message) : String(error));
       process.exit(1);

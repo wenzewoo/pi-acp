@@ -6,7 +6,15 @@
  * The capability is advertised only when that boundary check actually works.
  */
 
-import { lstatSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { isAbsolute, dirname, join, parse, relative, sep } from "node:path";
 import type { ExtensionFactory, InlineExtension } from "@earendil-works/pi-coding-agent";
@@ -116,7 +124,9 @@ export function resolveAdditionalDirectoriesRequest(
     return { kind: "ignored", directories: [] };
   }
   if (omitted) {
-    return options.restore ? { kind: "restore", directories: [] } : { kind: "off", directories: [] };
+    return options.restore
+      ? { kind: "restore", directories: [] }
+      : { kind: "off", directories: [] };
   }
   return { kind: "explicit", directories: validateAdditionalDirectories(requested, cwd) };
 }
@@ -124,32 +134,46 @@ export function resolveAdditionalDirectoriesRequest(
 /** Canonical additional roots. Drops exact `cwd` duplicates. Throws on any entry that cannot be granted. */
 export function validateAdditionalDirectories(requested: readonly string[], cwd: string): string[] {
   if (!Array.isArray(requested)) {
-    throw new AdditionalDirectoriesError("additionalDirectories must be an array of absolute paths");
+    throw new AdditionalDirectoriesError(
+      "additionalDirectories must be an array of absolute paths",
+    );
   }
   const primary = canonicalizeExistingDirectory(cwd);
   const seen = new Set<string>();
   const out: string[] = [];
   for (const entry of requested) {
     if (typeof entry !== "string" || entry.length === 0) {
-      throw new AdditionalDirectoriesError("additionalDirectories entries must be non-empty strings");
+      throw new AdditionalDirectoriesError(
+        "additionalDirectories entries must be non-empty strings",
+      );
     }
     if (!isAbsolute(entry)) {
-      throw new AdditionalDirectoriesError(`additional directory must be an absolute path: ${entry}`);
+      throw new AdditionalDirectoriesError(
+        `additional directory must be an absolute path: ${entry}`,
+      );
     }
     if (isFilesystemRoot(entry)) {
-      throw new AdditionalDirectoriesError(`additional directory must not be a filesystem root: ${entry}`);
+      throw new AdditionalDirectoriesError(
+        `additional directory must not be a filesystem root: ${entry}`,
+      );
     }
     let canonical: string;
     try {
       canonical = canonicalizeExistingDirectory(entry);
     } catch {
-      throw new AdditionalDirectoriesError(`additional directory is not an existing directory: ${entry}`);
+      throw new AdditionalDirectoriesError(
+        `additional directory is not an existing directory: ${entry}`,
+      );
     }
     if (isFilesystemRoot(canonical)) {
-      throw new AdditionalDirectoriesError(`additional directory must not be a filesystem root: ${entry}`);
+      throw new AdditionalDirectoriesError(
+        `additional directory must not be a filesystem root: ${entry}`,
+      );
     }
     if (canonical === homeDirectory()) {
-      throw new AdditionalDirectoriesError(`additional directory must not be the home directory: ${entry}`);
+      throw new AdditionalDirectoriesError(
+        `additional directory must not be the home directory: ${entry}`,
+      );
     }
     if (canonical === primary || seen.has(canonical)) continue;
     seen.add(canonical);
@@ -292,8 +316,13 @@ export function scopeExtensionLoaded(paths: readonly string[]): boolean {
   return paths.some((path) => path.includes(SCOPE_EXTENSION));
 }
 
-export function toolScopeDenial(toolName: string, input: unknown, scope: WorkspaceScope): string | undefined {
-  const record = input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
+export function toolScopeDenial(
+  toolName: string,
+  input: unknown,
+  scope: WorkspaceScope,
+): string | undefined {
+  const record =
+    input !== null && typeof input === "object" ? (input as Record<string, unknown>) : {};
   switch (toolName) {
     case "read":
     case "write":

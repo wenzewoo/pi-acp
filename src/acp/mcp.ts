@@ -72,7 +72,8 @@ function invalidConfig(name: string, config: McpServerConfig): string | undefine
     } catch {
       return "url must be an http or https URL";
     }
-    if (url.protocol !== "http:" && url.protocol !== "https:") return "url must be an http or https URL";
+    if (url.protocol !== "http:" && url.protocol !== "https:")
+      return "url must be an http or https URL";
   } else if (config.command.length === 0) {
     return "command must not be empty";
   }

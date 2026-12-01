@@ -54,9 +54,15 @@ export function classifyFailure(message: string): FailureKind {
     )
   )
     return "context_overflow";
-  if (/(econnreset|econnrefused|enotfound|etimedout|fetch failed|network|socket|dns|timeout)/.test(lowered))
+  if (
+    /(econnreset|econnrefused|enotfound|etimedout|fetch failed|network|socket|dns|timeout)/.test(
+      lowered,
+    )
+  )
     return "network";
-  if (/(500|502|503|504|internal server error|bad gateway|service unavailable|upstream)/.test(lowered))
+  if (
+    /(500|502|503|504|internal server error|bad gateway|service unavailable|upstream)/.test(lowered)
+  )
     return "provider_error";
   return "unknown";
 }

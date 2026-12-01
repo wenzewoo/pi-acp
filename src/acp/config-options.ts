@@ -39,7 +39,10 @@ function findExact(models: readonly Model<string>[], value: string): Model<strin
 }
 
 /** Resolve `provider/id` (preferred) or a bare model id against the available models. */
-export function findModel(models: readonly Model<string>[], value: string): Model<string> | undefined {
+export function findModel(
+  models: readonly Model<string>[],
+  value: string,
+): Model<string> | undefined {
   for (const candidate of modelLookupCandidates(value)) {
     const exact = findExact(models, candidate);
     if (exact !== undefined) return exact;
@@ -47,7 +50,8 @@ export function findModel(models: readonly Model<string>[], value: string): Mode
   const lowered = value.toLowerCase();
   const fuzzy = models.filter(
     (model) =>
-      modelValue(model).toLowerCase().includes(lowered) || model.name.toLowerCase().includes(lowered),
+      modelValue(model).toLowerCase().includes(lowered) ||
+      model.name.toLowerCase().includes(lowered),
   );
   return fuzzy.length === 1 ? fuzzy[0] : undefined;
 }

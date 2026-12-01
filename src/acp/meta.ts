@@ -11,5 +11,7 @@ export function piMeta(value: Record<string, unknown>): { [META_NS]: Record<stri
 export function readPiMeta(meta: unknown): Record<string, unknown> | undefined {
   if (meta === null || typeof meta !== "object") return undefined;
   const block = (meta as Record<string, unknown>)[META_NS];
-  return block !== null && typeof block === "object" ? (block as Record<string, unknown>) : undefined;
+  return block !== null && typeof block === "object"
+    ? (block as Record<string, unknown>)
+    : undefined;
 }

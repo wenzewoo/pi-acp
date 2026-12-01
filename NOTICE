@@ -1,8 +1,11 @@
 pi-acp
+Copyright 2026 wenzewoo
 
 This product includes software derived from @openma/pi-acp 0.1.9
-(https://github.com/openma-ai/pi-acp), licensed under the Apache License 2.0.
+(https://github.com/openma-ai/pi-acp), Copyright 2026 OpenMA contributors,
+licensed under the Apache License, Version 2.0.
 
 The ACP engine was adapted to run as a Pi plugin (in-process on the Pi SDK)
-and is extended with native Pi session modes, plan updates, standard ACP
-system prompts, notice/compaction capability gating, and `pi acp` integration.
+and is extended with plan updates, standard ACP system prompts,
+notice/compaction capability gating, approval policies, and the `pi acp`
+launcher integration.

@@ -187,12 +187,19 @@ export async function runTerminalLogin(options: TerminalLoginOptions): Promise<n
       return 1;
     }
     try {
-      await modelRuntime.login(choice.provider, choice.type, terminalInteraction(ask, askSecret, output));
+      await modelRuntime.login(
+        choice.provider,
+        choice.type,
+        terminalInteraction(ask, askSecret, output),
+      );
     } catch (error: unknown) {
       writeLine(output, `Login failed: ${errorMessage(error)}`);
       return 1;
     }
-    writeLine(output, `Signed in to ${choice.provider} (${choice.type}). You can close this window.`);
+    writeLine(
+      output,
+      `Signed in to ${choice.provider} (${choice.type}). You can close this window.`,
+    );
     return 0;
   } finally {
     rl.close();
