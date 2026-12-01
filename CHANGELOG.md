@@ -7,12 +7,12 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [0.2.0]
 
-Standalone `pi-acp` command, published to npm.
+Standalone `pi-acp` command.
 
-- `npm install -g @wenzewoo/pi-acp` is the primary install path; `install.sh` stays for machines
-  without npm or that only have the managed Pi layout
-- The Pi SDK packages are optional peers, so npm installs no second copy of Pi; `pi-acp` loads
-  the Pi installation you already run
+- npm packaging is prepared (optional Pi peers, public scoped access, build on publish) but the
+  package is not published yet; `install.sh` remains the install path until it is
+- The Pi SDK packages are optional peers, so a future npm install pulls no second copy of Pi;
+  `pi-acp` loads the Pi installation you already run
 - The Pi extension is gone: the package ships `dist` only and is used as the `pi-acp` command
 - Model config options name their provider: `Go: DeepSeek V4.1 Flash`, using short prefixes for
   common providers and the provider display name otherwise; grouped lists keep the provider in the

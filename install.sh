@@ -1,11 +1,12 @@
 #!/bin/sh
-# pi-acp installer (fallback for machines without npm).
-#
-# Prefer: npm install -g @wenzewoo/pi-acp
+# pi-acp installer.
 #
 # Installs the standalone `pi-acp` launcher. It does not wrap or replace the
 # `pi` command: `pi-acp` loads the Pi SDK from your installation and serves
 # Agent Client Protocol on stdio.
+#
+# The npm package is prepared but not published yet; this script is the install
+# path until it is.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
@@ -30,9 +31,8 @@ usage() {
   cat <<EOF
 Install pi-acp, the standalone Agent Client Protocol server for Pi.
 
-Prefer: npm install -g @wenzewoo/pi-acp
-
-This script is for machines without npm or that only have the managed Pi layout.
+The npm package @wenzewoo/pi-acp is not published yet; this script is the install
+path until it is.
 
 Options:
   --ref <ref>             Git ref to install (default: main)

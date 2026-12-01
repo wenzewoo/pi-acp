@@ -13,23 +13,20 @@ be resumed in the terminal with `pi --resume`, and the other way around.
 ## Install
 
 ```bash
-npm install -g @wenzewoo/pi-acp
-```
-
-`pi-acp` needs Node >= 22.19 and a Pi installation you already use: the Pi SDK packages are
-optional peer dependencies, so npm installs no second copy of Pi. `--pi-package-dir` (or
-`PI_ACP_PI_PACKAGE_DIR`) points it at a specific installation.
-
-Without npm, or on a machine that only has the managed Pi layout, use the installer:
-
-```bash
 curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
 ```
 
-It verifies Node and Pi, clones the adapter into `$XDG_DATA_HOME/pi-acp`
+The installer verifies Node and Pi, clones the adapter into `$XDG_DATA_HOME/pi-acp`
 (default `~/.local/share/pi-acp`), installs its runtime dependencies, and puts `pi-acp` in
-`~/.local/bin`. Neither path wraps or replaces the `pi` command, and neither touches Pi's
-`extensions` directory.
+`~/.local/bin`. It never wraps or replaces the `pi` command, and it is not a Pi extension:
+nothing is added to Pi's `extensions` directory.
+
+`pi-acp` needs Node >= 22.19 and a Pi installation you already use. `--pi-package-dir` (or
+`PI_ACP_PI_PACKAGE_DIR`) points it at a specific installation.
+
+> **npm is not used yet.** The package metadata is ready, but `@wenzewoo/pi-acp` is not
+> published: `npm install -g @wenzewoo/pi-acp` will become the primary install path once the
+> command has settled. Until then, use the installer above.
 
 `install.sh --uninstall` removes the launcher; add `--purge` to remove the checkout too.
 `--dir <path>` installs somewhere else, `--prefix <path>` moves the launcher out of
