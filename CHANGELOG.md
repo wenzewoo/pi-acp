@@ -10,6 +10,8 @@ updates, so keep the version headings in the `## [x.y.z]` form.
   group header instead
 - Model descriptions lead with the provider and model names, then the model id, context window,
   max output, reasoning support, input modalities and price
+- `install.sh` no longer recognizes, backs up, or restores an existing `pi-acp`: installing
+  overwrites it and `--uninstall` deletes it. The 0.1.0 `pi` wrapper cleanup and `--yes` are gone
 
 ## [0.2.0]
 

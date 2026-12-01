@@ -32,7 +32,7 @@ only needed for the published `dist/` entry point.
 ```bash
 npm test        # typecheck + format check + build
 shellcheck install.sh bin/pi-acp
-./install.sh --dry-run --yes --dir /tmp/pi-acp --prefix /tmp/prefix
+./install.sh --dry-run --dir /tmp/pi-acp --prefix /tmp/prefix
 ```
 
 Format with `npm run format`. Do not commit `dist/` or `node_modules/`.
