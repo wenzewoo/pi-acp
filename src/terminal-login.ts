@@ -1,5 +1,5 @@
 /**
- * `pi acp --terminal-login`: the focused login flow behind the
+ * `pi-acp --terminal-login`: the focused login flow behind the
  * `pi-terminal-login` ACP auth method. Runs pi's own provider auth (API-key
  * prompts, OAuth browser/device flows) in-process through a readline
  * AuthInteraction — no separate `pi` binary required — against the same

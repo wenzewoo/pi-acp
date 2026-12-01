@@ -3,7 +3,7 @@
 ## Requirements
 
 - Node >= 22.19
-- A Pi installation for manual testing (`pi acp --version` should work)
+- A Pi installation for manual testing (`bin/pi-acp --version` should work)
 
 ## Setup
 
@@ -14,24 +14,24 @@ npm run build
 ```
 
 The plugin loads from source (`src/extension.ts`), so Pi picks up changes after `/reload` or a
-restart. `npm run build` is only needed for `dist/bin.js` (`--terminal-login`, standalone runs).
+restart. `bin/pi-acp` runs `src/bin.ts` with Node's type transform loader; `npm run build` is
+only needed for the published `dist/` entry point.
 
 ## Layout
 
 | Path | Purpose |
 | --- | --- |
-| `src/extension.ts` | Pi plugin entry: flags, `/acp`, server bootstrap |
-| `src/plugin-server.ts` | Starts the ACP server from inside the Pi process |
+| `src/extension.ts` | Pi plugin entry: the `/acp` help command |
 | `src/acp/` | Protocol agent, sessions, translation, approvals, plans |
 | `src/pi/` | Pi SDK resolution and host glue |
-| `bin/pi-acp-launch.sh` | `pi acp` launcher used by the wrapper |
+| `bin/pi-acp` | Standalone launcher installed as `pi-acp` |
 | `install.sh` | Installer and uninstaller |
 
 ## Before opening a pull request
 
 ```bash
 npm test        # typecheck + format check + build
-shellcheck install.sh bin/pi-acp-launch.sh
+shellcheck install.sh bin/pi-acp
 ./install.sh --dry-run --yes --dir /tmp/pi-acp --prefix /tmp/prefix
 ```
 

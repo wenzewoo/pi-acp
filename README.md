@@ -1,12 +1,12 @@
 # pi-acp
 
-A [Pi](https://pi.dev) plugin that serves the **Agent Client Protocol** (ACP) on stdio as
-`pi acp`, so editors and ACP clients can drive the Pi coding agent.
+A standalone [Pi](https://pi.dev) adapter that serves the **Agent Client Protocol** (ACP) on
+stdio as `pi-acp`, so editors and ACP clients can drive the Pi coding agent.
 
-This is not a separate agent process. The plugin creates sessions inside the running Pi
-process through the Pi SDK and reuses the models, credentials, sessions, extensions, skills,
-prompt templates, and MCP servers under the Pi config directory. Sessions started in your
-editor can be resumed in the terminal with `pi --resume`, and the other way around.
+Run it as `pi-acp`. It is not a separate agent: the adapter loads the Pi SDK from your
+installed Pi and reuses the models, credentials, sessions, extensions, skills, prompt
+templates, and MCP servers under the Pi config directory. Sessions started in your editor can
+be resumed in the terminal with `pi --resume`, and the other way around.
 
 [中文说明](README.zh-CN.md)
 
@@ -16,20 +16,21 @@ editor can be resumed in the terminal with `pi --resume`, and the other way arou
 curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
 ```
 
-The installer verifies Node and Pi, clones the plugin into
-`~/.pi/agent/extensions/pi-acp`, installs its runtime dependencies, and puts a small `pi`
-wrapper first on `PATH` so that `pi acp` starts the ACP server while every other `pi`
-invocation is passed through to the real Pi binary. Existing wrappers are backed up, and
-`install.sh --uninstall` restores them.
+The installer verifies Node and Pi, clones the adapter into `$XDG_DATA_HOME/pi-acp`
+(default `~/.local/share/pi-acp`), installs its runtime dependencies, and puts `pi-acp` in
+`~/.local/bin`. It never wraps or replaces the `pi` command, and it is not a Pi extension:
+nothing is added to Pi's `extensions` directory.
 
-`--dir <path>` installs the plugin somewhere else; add that path to your Pi `extensions`
-settings in that case. `--prefix <path>` moves the wrapper out of `~/.local/bin`.
+`install.sh --uninstall` removes the launcher; add `--purge` to remove the checkout too.
+`--dir <path>` installs somewhere else, `--prefix <path>` moves the launcher out of
+`~/.local/bin`, and `--agent-dir <path>` points it at a different Pi config directory.
 
 ## Quick start
 
 ```bash
-pi                       # run /login once, or:
-pi acp --terminal-login  # run the Pi login flow from the terminal
+pi-acp --version
+pi                        # run /login once, or:
+pi-acp --terminal-login   # run the Pi login flow from the terminal
 ```
 
 Then register the agent in your ACP client. For Zed (`settings.json`):
@@ -39,39 +40,34 @@ Then register the agent in your ACP client. For Zed (`settings.json`):
   "agent_servers": {
     "Pi Agent": {
       "type": "custom",
-      "command": "pi",
-      "args": ["acp"],
+      "command": "pi-acp",
+      "args": [],
       "env": {}
     }
   }
 }
 ```
 
-Other clients use the same command and args. The workspace comes from the client's
+Other clients use the same command with no args. The workspace comes from the client's
 `session/new` or `session/load` `cwd`, not from the directory the process was started in.
 
-## Why a launcher script
+## How it runs
 
-Pi's extension API can register tools, `/` commands, CLI flags, and event handlers, but not
-CLI subcommands. The plugin therefore ships a small launcher, `bin/pi-acp-launch.sh`: it
-starts the normal `pi` binary in RPC mode with only this plugin loaded, and the plugin's
-extension factory takes over stdio before Pi enters its TUI or RPC loop.
+`bin/pi-acp` is a small shell launcher. It finds your Pi installation (managed install next
+to the agent dir, a project dependency, the package behind `pi` on `PATH`, or the npm global
+root), exports `PI_ACP_PI_PACKAGE_DIR`, and starts the adapter with Node. The adapter then
+loads that exact `@earendil-works/pi-coding-agent` and serves ACP on stdin/stdout.
 
-`acp` is a thin alias for that launcher. The plugin also registers an `--acp` flag, so the
-same server can be started without the wrapper:
-
-```bash
-PI_ACP_SERVER=1 pi --mode rpc --no-session --no-extensions \
-  -e ~/.pi/agent/extensions/pi-acp/src/extension.ts --acp
-```
+The `pi` command is not involved, so the adapter can be updated independently of Pi and a Pi
+self-update cannot replace the launcher.
 
 ## Command line
 
 ```bash
-pi acp                     # serve ACP on stdio
-pi acp --help
-pi acp --version
-pi acp --terminal-login    # Pi login flow
+pi-acp                     # serve ACP on stdio
+pi-acp --help
+pi-acp --version
+pi-acp --terminal-login    # Pi login flow
 ```
 
 Every option also has an environment variable:
@@ -215,11 +211,11 @@ npm run build
 ./install.sh --help
 ```
 
-Run the standalone entry point while debugging:
+Run the launcher directly while debugging:
 
 ```bash
-PI_ACP_PI_PACKAGE_DIR="$HOME/.pi/agent/install/releases/$(cat "$HOME/.pi/agent/install/current-version")/node_modules/@earendil-works/pi-coding-agent" \
-  node dist/bin.js
+./bin/pi-acp --version
+./bin/pi-acp
 ```
 
 `npm test` runs the type checker, the formatter, and the build; CI does the same on Linux and
@@ -228,6 +224,6 @@ macOS.
 ## Credits
 
 The ACP engine is adapted from the Apache-2.0 licensed
-[@openma/pi-acp](https://github.com/openma-ai/pi-acp) and turned into a Pi plugin with plans,
-standard `systemPrompt`, gated notifications and compaction, and the `pi acp` integration.
-See `NOTICE` and `LICENSE`.
+[@openma/pi-acp](https://github.com/openma-ai/pi-acp) and turned into a Pi adapter with plans,
+standard `systemPrompt`, gated notifications and compaction, and the standalone `pi-acp`
+launcher. See `NOTICE` and `LICENSE`.

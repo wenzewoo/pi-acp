@@ -5,7 +5,7 @@
  * each gated on what the client declared in `initialize`:
  *
  * 1. `terminal` auth (`auth.terminal` or `_meta["terminal-auth"]`): the client
- *    launches `pi acp --terminal-login`, a focused pi login flow.
+ *    launches `pi-acp --terminal-login`, a focused pi login flow.
  * 2. `api-key:<provider>`: stores an API key through pi's ModelRuntime (same
  *    store pi reads). The openma `_meta["api-key"]` extension carries the key;
  *    clients that only support `elicitation/create` mode "url" get a loopback
@@ -21,7 +21,7 @@
 
 import type { AuthMethod } from "@agentclientprotocol/sdk";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { AGENT_NAME } from "../version.ts";
+import { ACP_COMMAND } from "../version.ts";
 import { piMeta } from "./meta.ts";
 
 export const TERMINAL_AUTH_METHOD_ID = "pi-terminal-login";
@@ -36,13 +36,13 @@ export const GATEWAY_METHOD_ID = "gateway";
  * Spec-compliant clients append `args` to the argv they spawned the agent
  * with — the client knows whether that was `npx`, a global bin shim, or
  * `node dist/bin.js`, so the same `args` work under every launcher. Clients
- * that exec `command` + `args` literally get `pi acp --terminal-login`.
+ * that exec `command` + `args` literally get `pi-acp --terminal-login`.
  * `args` must never embed a script path or executable: a client that prepends
  * its own agent argv would turn it into a stray positional arg, and the login
  * process would exit on `resolveSettings`'s unknown-option error.
  */
 export function terminalLaunchSpec(): { command: string; args: string[] } {
-  return { command: AGENT_NAME, args: ["--terminal-login"] };
+  return { command: ACP_COMMAND, args: ["--terminal-login"] };
 }
 
 /** Providers whose API-key method is advertised even before any credential exists. */

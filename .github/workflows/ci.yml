@@ -27,6 +27,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
-          shellcheck install.sh bin/pi-acp-launch.sh
+          shellcheck install.sh bin/pi-acp
       - name: Installer dry run
         run: ./install.sh --dry-run --yes --dir "$RUNNER_TEMP/pi-acp" --prefix "$RUNNER_TEMP/prefix"

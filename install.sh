@@ -1,9 +1,9 @@
 #!/bin/sh
 # pi-acp installer.
 #
-# Installs the plugin, then puts a small `pi` wrapper first on PATH so that
-# `pi acp` starts the ACP server while every other `pi` invocation goes to the
-# real Pi binary.
+# Installs the standalone `pi-acp` launcher. It does not wrap or replace the
+# `pi` command: `pi-acp` loads the Pi SDK from your installation and serves
+# Agent Client Protocol on stdio.
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
@@ -14,11 +14,13 @@ set -eu
 REPO_URL="https://github.com/wenzewoo/pi-acp.git"
 PACKAGE_NAME="@wenzewoo/pi-acp"
 GITHUB_REPO="github.com/wenzewoo/pi-acp"
-WRAPPER_MARK="pi-acp-wrapper"
+LAUNCHER_MARK="pi-acp-wrapper"
+LEGACY_WRAPPER_MARK="pi-acp-wrapper: skip when locating the real pi binary"
 
 REF=main
 PREFIX=${PREFIX:-$HOME/.local}
-PLUGIN_DIR=${PI_ACP_DIR:-$HOME/.pi/agent/extensions/pi-acp}
+DATA_DIR=${XDG_DATA_HOME:-$HOME/.local/share}
+PLUGIN_DIR=${PI_ACP_DIR:-$DATA_DIR/pi-acp}
 AGENT_DIR=${PI_AGENT_DIR:-}
 ASSUME_YES=0
 UNINSTALL=0
@@ -26,19 +28,22 @@ PURGE=0
 DRY_RUN=0
 
 usage() {
-  cat <<'EOF'
-Install pi-acp, the Agent Client Protocol plugin for Pi.
+  cat <<EOF
+Install pi-acp, the standalone Agent Client Protocol server for Pi.
 
 Options:
   --ref <ref>             Git ref to install (default: main)
-  --dir <path>            Plugin directory (default: ~/.pi/agent/extensions/pi-acp)
-  --prefix <path>         Where the `pi` wrapper goes (default: ~/.local)
-  --agent-dir <path>      Pi config dir the wrapper should prefer
+  --dir <path>            Install directory (default: $PLUGIN_DIR)
+  --prefix <path>         Where the pi-acp launcher goes (default: ~/.local)
+  --agent-dir <path>      Pi config dir the launcher should use
   --yes                   Do not ask for confirmation
-  --uninstall             Remove the wrapper (and the plugin with --purge)
-  --purge                 With --uninstall, also remove the plugin directory
+  --uninstall             Remove the launcher (and the install dir with --purge)
+  --purge                 With --uninstall, also remove the install directory
   --dry-run               Print what would happen and exit
   -h, --help              Show this message
+
+The install directory defaults to \$XDG_DATA_HOME/pi-acp (or ~/.local/share/pi-acp).
+It is a standalone tool, not a Pi extension: nothing is added to Pi's extensions.
 EOF
 }
 
@@ -67,24 +72,12 @@ confirm() {
   esac
 }
 
-is_wrapper() {
-  [ -f "$1" ] && grep -q "$WRAPPER_MARK" "$1" 2>/dev/null
+is_launcher() {
+  [ -f "$1" ] && grep -q "$LAUNCHER_MARK" "$1" 2>/dev/null
 }
 
-real_pi_bin() {
-  old_ifs=$IFS
-  IFS=:
-  for dir in $PATH; do
-    [ -n "$dir" ] || dir=.
-    candidate=$dir/pi
-    if [ -f "$candidate" ] && [ -x "$candidate" ] && ! is_wrapper "$candidate"; then
-      IFS=$old_ifs
-      printf '%s\n' "$candidate"
-      return 0
-    fi
-  done
-  IFS=$old_ifs
-  return 1
+is_legacy_pi_wrapper() {
+  [ -f "$1" ] && grep -q "$LEGACY_WRAPPER_MARK" "$1" 2>/dev/null
 }
 
 check_node() {
@@ -115,12 +108,10 @@ install_from_git() {
     say "Updating $PLUGIN_DIR (git, ref $REF)"
     run git -C "$PLUGIN_DIR" fetch --depth 1 origin "$REF"
     run git -C "$PLUGIN_DIR" checkout --force FETCH_HEAD
-    FRESH_INSTALL=0
     return 0
   fi
   if [ "$(plugin_name "$PLUGIN_DIR" || true)" = "$PACKAGE_NAME" ]; then
     say "Using the existing plugin at $PLUGIN_DIR (not a git checkout; update it with git)"
-    FRESH_INSTALL=0
     return 0
   fi
   if [ -e "$PLUGIN_DIR" ] && [ -n "$(ls -A "$PLUGIN_DIR" 2>/dev/null)" ]; then
@@ -129,7 +120,6 @@ install_from_git() {
   say "Cloning $REPO_URL into $PLUGIN_DIR"
   run mkdir -p "$(dirname "$PLUGIN_DIR")"
   run git clone --depth 1 --branch "$REF" "$REPO_URL" "$PLUGIN_DIR"
-  FRESH_INSTALL=1
 }
 
 install_dependencies() {
@@ -139,83 +129,50 @@ install_dependencies() {
   run npm install --omit=dev --ignore-scripts --no-audit --no-fund --prefix "$PLUGIN_DIR"
 }
 
-write_wrapper() {
+remove_legacy_pi_wrapper() {
+  wrapper=$PREFIX/bin/pi
+  is_legacy_pi_wrapper "$wrapper" || return 0
+  backup=$wrapper.pi-acp-backup
+  warn "$wrapper is the old 0.1.0 pi wrapper that intercepted the 'pi acp' subcommand"
+  run rm -f "$wrapper"
+  if [ -f "$backup" ]; then
+    run mv "$backup" "$wrapper"
+    say "Restored $wrapper from backup"
+  else
+    say "Removed $wrapper; pi-acp no longer wraps the pi command"
+  fi
+}
+
+write_launcher() {
   bin_dir=$PREFIX/bin
   if [ -z "$AGENT_DIR" ]; then
     AGENT_DIR=$HOME/.pi/agent
   fi
-  REAL_PI=$(real_pi_bin || true)
-  wrapper=$bin_dir/pi
+  launcher=$bin_dir/pi-acp
   run mkdir -p "$bin_dir"
 
-  if [ -f "$wrapper" ] && ! is_wrapper "$wrapper"; then
-    backup=$wrapper.pi-acp-backup
-    warn "$wrapper already exists and was not created by pi-acp"
+  if [ -f "$launcher" ] && ! is_launcher "$launcher"; then
+    backup=$launcher.pi-acp-backup
+    warn "$launcher already exists and was not created by pi-acp"
     say "A backup will be kept at $backup"
-    confirm "Replace $wrapper?" || die "aborted; leaving $wrapper untouched"
-    run cp -p "$wrapper" "$backup"
+    confirm "Replace $launcher?" || die "aborted; leaving $launcher untouched"
+    run cp -p "$launcher" "$backup"
   fi
 
   if [ "$DRY_RUN" -eq 1 ]; then
-    say "would write $wrapper"
+    say "would write $launcher"
     return 0
   fi
 
-  cat >"$wrapper" <<EOF
+  cat >"$launcher" <<EOF
 #!/bin/sh
-# $WRAPPER_MARK: skip when locating the real pi binary.
-# Generated by pi-acp. Remove with: install.sh --uninstall
-PI_ACP_PLUGIN_DIR='$PLUGIN_DIR'
-PI_ACP_AGENT_DIR='$AGENT_DIR'
-PI_REAL_PI='$REAL_PI'
-
-case "\${1-}" in
-  acp)
-    shift
-    PI_AGENT_DIR="\${PI_AGENT_DIR:-\$PI_ACP_AGENT_DIR}" exec sh "\$PI_ACP_PLUGIN_DIR/bin/pi-acp-launch.sh" "\$@"
-    ;;
-esac
-
-if [ -n "\${PI_REAL_PI-}" ] && [ -x "\${PI_REAL_PI}" ]; then
-  exec "\$PI_REAL_PI" "\$@"
-fi
-
-old_ifs=\$IFS
-IFS=:
-for dir in \$PATH; do
-  [ -n "\$dir" ] || dir=.
-  candidate=\$dir/pi
-  if [ -f "\$candidate" ] && [ -x "\$candidate" ] && ! grep -q '$WRAPPER_MARK' "\$candidate" 2>/dev/null; then
-    IFS=\$old_ifs
-    exec "\$candidate" "\$@"
-  fi
-done
-IFS=\$old_ifs
-
-# Managed Pi install: <agent dir>/install/current-version names the release.
-for agent in "\$PI_ACP_AGENT_DIR" "\$HOME/.pi/agent"; do
-  [ -n "\$agent" ] || continue
-  version_file=\$agent/install/current-version
-  [ -r "\$version_file" ] || continue
-  IFS= read -r current_version <"\$version_file" || continue
-  managed=\$agent/install/releases/\$current_version/node_modules/.bin/pi
-  [ -x "\$managed" ] || continue
-  IFS=\$old_ifs
-  exec "\$managed" "\$@"
-done
-
-if [ -x "\$PI_ACP_AGENT_DIR/bin/pi" ]; then
-  exec "\$PI_ACP_AGENT_DIR/bin/pi" "\$@"
-fi
-if [ -x "\$HOME/.pi/agent/bin/pi" ]; then
-  exec "\$HOME/.pi/agent/bin/pi" "\$@"
-fi
-
-printf '%s\n' 'pi: could not locate the real pi binary (set PI_REAL_PI)' >&2
-exit 127
+# $LAUNCHER_MARK: generated by pi-acp. Remove with: install.sh --uninstall
+PI_AGENT_DIR='$AGENT_DIR'
+export PI_AGENT_DIR
+exec sh '$PLUGIN_DIR/bin/pi-acp' "\$@"
 EOF
-  chmod 755 "$wrapper"
-  say "Wrote $wrapper"
+  chmod 755 "$launcher"
+  say "Wrote $launcher"
 }
 
 path_note() {
@@ -227,9 +184,9 @@ path_note() {
 }
 
 smoke_test() {
-  wrapper=$PREFIX/bin/pi
-  [ -x "$wrapper" ] || return 0
-  if out=$("$wrapper" acp --version 2>&1); then
+  launcher=$PREFIX/bin/pi-acp
+  [ -x "$launcher" ] || return 0
+  if out=$("$launcher" --version 2>&1); then
     say "Verified: $out"
   else
     warn "verification failed: $out"
@@ -244,32 +201,33 @@ Add this to your ACP client (Zed: settings.json):
   "agent_servers": {
     "Pi Agent": {
       "type": "custom",
-      "command": "$PREFIX/bin/pi",
-      "args": ["acp"],
+      "command": "pi-acp",
+      "args": [],
       "env": {}
     }
   }
 
 Notes:
-  - Sign in first with: pi acp --terminal-login   (or run pi and use /login)
+  - Sign in first with: pi-acp --terminal-login   (or run pi and use /login)
   - The ACP client picks the workspace; no cwd flag is needed.
   - Docs: https://$GITHUB_REPO
 EOF
 }
 
 uninstall() {
-  wrapper=$PREFIX/bin/pi
-  backup=$wrapper.pi-acp-backup
-  if is_wrapper "$wrapper"; then
-    run rm -f "$wrapper"
-    say "Removed $wrapper"
+  launcher=$PREFIX/bin/pi-acp
+  backup=$launcher.pi-acp-backup
+  if is_launcher "$launcher"; then
+    run rm -f "$launcher"
+    say "Removed $launcher"
     if [ -f "$backup" ]; then
-      run mv "$backup" "$wrapper"
-      say "Restored $wrapper from backup"
+      run mv "$backup" "$launcher"
+      say "Restored $launcher from backup"
     fi
   else
-    say "No pi-acp wrapper at $wrapper"
+    say "No pi-acp launcher at $launcher"
   fi
+  remove_legacy_pi_wrapper
   if [ "$PURGE" -eq 1 ]; then
     case $PLUGIN_DIR in
       "" | / | "$HOME") die "refusing to purge $PLUGIN_DIR" ;;
@@ -336,20 +294,17 @@ if [ "$UNINSTALL" -eq 1 ]; then
   exit 0
 fi
 
-FRESH_INSTALL=0
 install_from_git
-if [ "$FRESH_INSTALL" -eq 1 ]; then
-  install_dependencies
-fi
-
 if [ "$DRY_RUN" -eq 0 ]; then
   [ -f "$PLUGIN_DIR/package.json" ] || die "plugin not found at $PLUGIN_DIR"
+  install_dependencies
 fi
 
 version=$(installed_version)
 say "Installed ${PACKAGE_NAME} ${version:-unknown} at $PLUGIN_DIR"
 
-write_wrapper
+remove_legacy_pi_wrapper
+write_launcher
 path_note
 smoke_test
 print_client_config

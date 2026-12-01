@@ -35,7 +35,7 @@ export async function runBuiltinCommand(
       const usage = pi.getContextUsage();
       const stats = pi.getSessionStats();
       const rows = [
-        ["Adapter", `pi acp ${VERSION} (pi ${piInstallation().version})`],
+        ["Adapter", `pi-acp ${VERSION} (pi ${piInstallation().version})`],
         ["Model", model !== undefined ? `${modelValue(model)} (${model.name})` : "(none)"],
         ["Thinking", thinkingLabel(pi.thinkingLevel)],
         ["Approvals", session.currentApprovalMode],

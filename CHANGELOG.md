@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
+## [0.2.0]
+
+Standalone `pi-acp` command.
+
+- Run the ACP server directly as `pi-acp`; the adapter loads the Pi SDK from your Pi
+  installation and never goes through the `pi` command
+- `install.sh` puts a `pi-acp` launcher in `~/.local/bin` instead of wrapping `pi`; it backs up
+  a foreign `pi-acp`, and removes the old 0.1.0 `pi` wrapper on upgrade
+- Default install directory is `$XDG_DATA_HOME/pi-acp` (`~/.local/share/pi-acp`), not Pi's
+  `extensions` directory
+- `bin/pi-acp` launcher: resolves the agent dir and managed Pi install, uses the managed node
+  when `node` is not on `PATH`, and runs `dist/bin.js` or the TypeScript sources
+- `typebox` is a runtime dependency so a checkout runs without a build step
+- Removed the `pi acp` subcommand, the `--acp` flag, and the in-process plugin server; the Pi
+  extension now only provides the `/acp` help command
+- Client configuration is `command: "pi-acp"` with no args
+
 ## [0.1.0]
 
 First public release.

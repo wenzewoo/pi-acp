@@ -103,7 +103,7 @@ export async function loadPiHost(
     if (error instanceof PiLocationError) {
       throw new PiNotFoundError(
         [
-          `pi acp could not find a ${PI_PACKAGE_NAME} installation at ${error.location}.`,
+          `pi-acp could not find a ${PI_PACKAGE_NAME} installation at ${error.location}.`,
           "",
           ...installHint(),
         ].join("\n"),
@@ -123,7 +123,7 @@ export async function loadPiHost(
     throw new PiVersionError(
       version,
       PI_SUPPORTED_RANGE,
-      `pi acp found Pi ${version} at ${selected.packageDir}, which is outside the supported range ${PI_SUPPORTED_RANGE}.`,
+      `pi-acp found Pi ${version} at ${selected.packageDir}, which is outside the supported range ${PI_SUPPORTED_RANGE}.`,
     );
   }
 
@@ -194,7 +194,7 @@ async function importPi(packageDir: string): Promise<PiApi> {
 
 /** The message shown when no Pi installation was found. */
 function notFoundMessage(rejections: readonly PiRejection[]): string {
-  const lines = [`pi acp could not find a ${PI_PACKAGE_NAME} installation.`, "", ...installHint()];
+  const lines = [`pi-acp could not find a ${PI_PACKAGE_NAME} installation.`, "", ...installHint()];
   if (rejections.length > 0) {
     lines.push("", "Looked at:");
     for (const rejection of rejections) {
@@ -215,7 +215,7 @@ function installHint(): string[] {
     "  npm install -g @earendil-works/pi-coding-agent@^1 # globally",
     "",
     "Or point at an existing installation:",
-    "  pi acp --pi-package-dir <dir>",
-    "  PI_ACP_PI_PACKAGE_DIR=<dir> pi acp",
+    "  pi-acp --pi-package-dir <dir>",
+    "  PI_ACP_PI_PACKAGE_DIR=<dir> pi-acp",
   ];
 }

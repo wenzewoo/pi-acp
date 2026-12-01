@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * pi acp — ACP stdio server for the pi coding agent.
+ * pi-acp — ACP stdio server for the pi coding agent.
  *
  * stdout is reserved for the protocol; every diagnostic goes to stderr.
  */
@@ -17,7 +17,7 @@ import { VERSION } from "./version.ts";
 
 export async function main(argv: string[]): Promise<void> {
   if (argv.includes("--version")) {
-    console.log(`pi acp ${VERSION}`);
+    console.log(`pi-acp ${VERSION}`);
     return;
   }
   if (argv.includes("--help")) {

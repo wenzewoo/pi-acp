@@ -24,4 +24,6 @@ const pkg = readOwnPackage();
 export const PACKAGE_NAME = pkg.name;
 export const VERSION = pkg.version;
 export const AGENT_NAME = "pi";
+/** The standalone command clients should spawn for terminal auth. */
+export const ACP_COMMAND = "pi-acp";
 export const AGENT_TITLE = "Pi";

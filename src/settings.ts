@@ -23,11 +23,11 @@ export interface Settings {
 
 export class SettingsError extends Error {}
 
-export const HELP_TEXT = `pi acp — Agent Client Protocol server for Pi
+export const HELP_TEXT = `pi-acp — Agent Client Protocol server for Pi
 
-Usage: pi acp [options]
-       pi acp --terminal-login       Launch the Pi login flow
-       pi acp --version | --help
+Usage: pi-acp [options]
+       pi-acp --terminal-login       Launch the Pi login flow
+       pi-acp --version | --help
 
 Options:
   --agent-dir <path>        Pi config dir (default ~/.pi/agent; env PI_CODING_AGENT_DIR)

@@ -1,7 +1,7 @@
 {
 	"name": "@wenzewoo/pi-acp",
-	"version": "0.1.0",
-	"description": "Pi plugin that serves the Agent Client Protocol on stdio as `pi acp`",
+	"version": "0.2.0",
+	"description": "Standalone ACP (Agent Client Protocol) server for the Pi coding agent, run as `pi-acp`",
 	"type": "module",
 	"license": "Apache-2.0",
 	"author": "wenzewoo",
@@ -16,6 +16,7 @@
 	"keywords": [
 		"pi-package",
 		"pi",
+		"pi-acp",
 		"acp",
 		"agent-client-protocol",
 		"zed",
@@ -53,13 +54,13 @@
 	},
 	"dependencies": {
 		"@agentclientprotocol/sdk": "1.9.0",
-		"semver": "7.8.5"
+		"semver": "7.8.5",
+		"typebox": "1.3.27"
 	},
 	"peerDependencies": {
 		"@earendil-works/pi-agent-core": "*",
 		"@earendil-works/pi-ai": "*",
-		"@earendil-works/pi-coding-agent": "*",
-		"typebox": "*"
+		"@earendil-works/pi-coding-agent": "*"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.9",
@@ -69,7 +70,6 @@
 		"@types/node": "22.19.19",
 		"@types/semver": "7.7.1",
 		"tsup": "8.5.0",
-		"typebox": "1.3.27",
 		"typescript": "5.9.3"
 	},
 	"engines": {

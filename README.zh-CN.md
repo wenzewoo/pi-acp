@@ -1,11 +1,11 @@
 # pi-acp
 
-[Pi](https://pi.dev) 插件，以 `pi acp` 在 stdio 上提供 **Agent Client Protocol**（ACP），
-让编辑器和 ACP 客户端驱动 Pi coding agent。
+[Pi](https://pi.dev) 的独立适配器，以 `pi-acp` 命令在 stdio 上提供 **Agent Client
+Protocol**（ACP），让编辑器和 ACP 客户端驱动 Pi coding agent。
 
-这不是独立的 agent 进程：插件通过 Pi SDK 在当前 Pi 进程内创建会话，复用 Pi 配置目录下的
-模型、凭据、会话、扩展、技能、Prompt 模板和 MCP 服务器。编辑器里创建的会话可以在终端用
-`pi --resume` 继续，反之亦然。
+直接用 `pi-acp` 运行。它不是独立的 agent：适配器从你已安装的 Pi 中加载 Pi SDK，复用 Pi
+配置目录下的模型、凭据、会话、扩展、技能、Prompt 模板和 MCP 服务器。编辑器里创建的会话可以
+在终端用 `pi --resume` 继续，反之亦然。
 
 [English](README.md)
 
@@ -15,18 +15,20 @@
 curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
 ```
 
-安装脚本会校验 Node 与 Pi，把插件克隆到 `~/.pi/agent/extensions/pi-acp`，安装运行时依赖，
-并把一个很小的 `pi` 包装脚本放到 `PATH` 最前面：`pi acp` 启动 ACP 服务端，其余 `pi` 调用
-原样转发给真正的 Pi 可执行文件。已存在的包装脚本会被备份，`install.sh --uninstall` 会恢复。
+安装脚本会校验 Node 与 Pi，把适配器克隆到 `$XDG_DATA_HOME/pi-acp`（默认
+`~/.local/share/pi-acp`），安装运行时依赖，并把 `pi-acp` 放到 `~/.local/bin`。它不会包装或
+替换 `pi` 命令，也不会往 Pi 的 `extensions` 目录里放任何东西。
 
-`--dir <path>` 可安装到其他目录（此时需把该路径加入 Pi 的 `extensions` 配置），
-`--prefix <path>` 可把包装脚本移出 `~/.local/bin`。
+`install.sh --uninstall` 移除启动器，加上 `--purge` 同时删除代码目录。`--dir <path>` 可安装到
+其他目录，`--prefix <path>` 可把启动器移出 `~/.local/bin`，`--agent-dir <path>` 可指定其他 Pi
+配置目录。
 
 ## 快速开始
 
 ```bash
-pi                       # 执行一次 /login，或者：
-pi acp --terminal-login  # 在终端里走 Pi 登录流程
+pi-acp --version
+pi                        # 执行一次 /login，或者：
+pi-acp --terminal-login   # 在终端里走 Pi 登录流程
 ```
 
 然后在 ACP 客户端里注册。以 Zed（`settings.json`）为例：
@@ -36,37 +38,33 @@ pi acp --terminal-login  # 在终端里走 Pi 登录流程
   "agent_servers": {
     "Pi Agent": {
       "type": "custom",
-      "command": "pi",
-      "args": ["acp"],
+      "command": "pi-acp",
+      "args": [],
       "env": {}
     }
   }
 }
 ```
 
-其他客户端使用同样的 command/args。工作目录由客户端的 `session/new` 或 `session/load`
-的 `cwd` 决定，不使用启动进程时的目录。
+其他客户端使用同样的命令，不带额外参数。工作目录由客户端的 `session/new` 或
+`session/load` 的 `cwd` 决定，不使用启动进程时的目录。
 
-## 为什么有一个启动器脚本
+## 运行方式
 
-Pi 的扩展 API 可以注册工具、`/` 命令、CLI flag 和事件，但不能注册 CLI 子命令。因此插件
-包含一个很小的启动器 `bin/pi-acp-launch.sh`：它让普通 `pi` 以 RPC 模式启动，只加载本插件，
-插件在 Pi 进入 TUI 或 RPC 循环之前接管 stdio。
+`bin/pi-acp` 是一个很小的 shell 启动器。它定位你的 Pi 安装（agent 目录旁的托管安装、项目
+依赖、`PATH` 上 `pi` 背后的包，或 npm 全局根目录），导出 `PI_ACP_PI_PACKAGE_DIR`，然后用
+Node 启动适配器。适配器加载这份确切的 `@earendil-works/pi-coding-agent`，在 stdin/stdout 上
+提供 ACP。
 
-`acp` 就是这个启动器的别名。插件同时注册了 `--acp` flag，所以不用包装脚本也能启动同一服务端：
-
-```bash
-PI_ACP_SERVER=1 pi --mode rpc --no-session --no-extensions \
-  -e ~/.pi/agent/extensions/pi-acp/src/extension.ts --acp
-```
+整个过程不经过 `pi` 命令，因此适配器可以独立于 Pi 升级，Pi 自更新也不会覆盖启动器。
 
 ## 命令行
 
 ```bash
-pi acp                     # 在 stdio 上启动 ACP 服务端
-pi acp --help
-pi acp --version
-pi acp --terminal-login    # 打开 Pi 的登录流程
+pi-acp                     # 在 stdio 上启动 ACP 服务端
+pi-acp --help
+pi-acp --version
+pi-acp --terminal-login    # 打开 Pi 的登录流程
 ```
 
 每个选项也有对应的环境变量：
@@ -200,11 +198,11 @@ npm run build
 ./install.sh --help
 ```
 
-调试时直接运行独立入口：
+调试时直接运行启动器：
 
 ```bash
-PI_ACP_PI_PACKAGE_DIR="$HOME/.pi/agent/install/releases/$(cat "$HOME/.pi/agent/install/current-version")/node_modules/@earendil-works/pi-coding-agent" \
-  node dist/bin.js
+./bin/pi-acp --version
+./bin/pi-acp
 ```
 
 `npm test` 会跑类型检查、格式检查和构建；CI 在 Linux 与 macOS 上做同样的事。
@@ -212,5 +210,5 @@ PI_ACP_PI_PACKAGE_DIR="$HOME/.pi/agent/install/releases/$(cat "$HOME/.pi/agent/i
 ## 来源
 
 ACP 引擎基于 Apache-2.0 的 [@openma/pi-acp](https://github.com/openma-ai/pi-acp)
-适配，并改造成 Pi 插件，增加计划、标准 systemPrompt、通知/压缩能力门控和
-`pi acp` 集成。见 `NOTICE` 和 `LICENSE`。
+适配，并改造成 Pi 适配器，增加计划、标准 systemPrompt、通知/压缩能力门控和独立的
+`pi-acp` 启动器。见 `NOTICE` 和 `LICENSE`。
