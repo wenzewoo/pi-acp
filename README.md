@@ -37,7 +37,7 @@ Then register the agent in your ACP client. For Zed (`settings.json`):
 ```json
 {
   "agent_servers": {
-    "pi": {
+    "Pi Agent": {
       "type": "custom",
       "command": "pi",
       "args": ["acp"],

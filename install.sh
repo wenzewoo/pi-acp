@@ -242,7 +242,7 @@ print_client_config() {
 Add this to your ACP client (Zed: settings.json):
 
   "agent_servers": {
-    "pi": {
+    "Pi Agent": {
       "type": "custom",
       "command": "$PREFIX/bin/pi",
       "args": ["acp"],

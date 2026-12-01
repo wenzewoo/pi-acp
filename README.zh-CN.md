@@ -34,7 +34,7 @@ pi acp --terminal-login  # 在终端里走 Pi 登录流程
 ```json
 {
   "agent_servers": {
-    "pi": {
+    "Pi Agent": {
       "type": "custom",
       "command": "pi",
       "args": ["acp"],
