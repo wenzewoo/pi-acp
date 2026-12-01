@@ -1,7 +1,12 @@
 export { PiAcpAgent } from "./acp/agent.ts";
 export { TERMINAL_AUTH_METHOD_ID, buildAuthMethods } from "./acp/auth.ts";
 export { availableCommandsFor, BUILTIN_COMMANDS, parseSlashCommand } from "./acp/commands.ts";
-export { buildConfigOptions, findModel, modelValue } from "./acp/config-options.ts";
+export {
+  buildConfigOptions,
+  findModel,
+  modelDescription,
+  modelValue,
+} from "./acp/config-options.ts";
 export { buildReplay } from "./acp/history.ts";
 export { UnsupportedPromptContentError, convertPrompt } from "./acp/prompt.ts";
 export { PiAcpSession } from "./acp/session.ts";

@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
+## [Unreleased]
+
+- Model config options name their provider: `Go: DeepSeek V4.1 Flash`, using short prefixes for
+  common providers and the provider display name otherwise; grouped lists keep the provider in the
+  group header instead
+- Model descriptions lead with the provider and model names, then the model id, context window,
+  max output, reasoning support, input modalities and price
+
 ## [0.2.0]
 
 Standalone `pi-acp` command.
