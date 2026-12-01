@@ -12,7 +12,6 @@ import type {
   McpServer,
   PlanEntry,
   SessionConfigOption,
-  SessionModeState,
   StopReason,
 } from "@agentclientprotocol/sdk";
 import type {
@@ -39,14 +38,6 @@ import { buildReplay } from "./history.ts";
 import { nextAssistantMessageId } from "./message-id.ts";
 import { piMeta } from "./meta.ts";
 import { piMcpExtensions, planAcpMcpServers } from "./mcp.ts";
-import {
-  ACP_MODES,
-  createModeExtension,
-  isReadOnlyMode,
-  isSessionMode,
-  MODE_CODE,
-  READ_ONLY_BLOCKED_TOOLS,
-} from "./modes.ts";
 import { createAskTool } from "./ask.ts";
 import { createApprovalExtension } from "./approvals.ts";
 import {
@@ -190,9 +181,7 @@ export class PiAcpSession {
   private lastEmit: Promise<void> = Promise.resolve();
   private _sessionId = "";
   private startupDiagnostics: string[] = [];
-  private mode = MODE_CODE;
   private approvalMode: ApprovalMode = DEFAULT_APPROVAL_MODE;
-  private toolsBeforeReadOnly: string[] | undefined;
   private readonly systemPrompt: SystemPromptSpec | undefined;
   private readonly plan: PlanState;
   /** Tools the user approved for the rest of this session. */
@@ -332,7 +321,6 @@ export class PiAcpSession {
           eventBus: this.eventBus,
           extensionFactories: [
             ...(scopeEnabled ? [workspaceScopeExtension(this.scope)] : []),
-            createModeExtension(() => this.mode),
             ...(settings.approvals
               ? [
                   createApprovalExtension({
@@ -580,15 +568,11 @@ export class PiAcpSession {
     this.projection.setContextWindow(session.model?.contextWindow);
     this.projection.setToolOwner(toolOwnerLookup(session));
     this.unsubscribe = session.subscribe((event) => this.onSessionEvent(event));
-    this.mode = MODE_CODE;
     this.approvalMode = DEFAULT_APPROVAL_MODE;
-    this.toolsBeforeReadOnly = undefined;
     this.plan.reset();
     this.approvedTools.clear();
-    this.restoreMode();
     this.restoreApprovalMode();
     this.restorePlan();
-    this.applyModeTools();
   }
 
   /** Loaded extensions with the tools/commands/custom types they own. */
@@ -664,19 +648,6 @@ export class PiAcpSession {
 
   configOptions(): SessionConfigOption[] {
     const options = buildConfigOptions(this.session);
-    options.push({
-      type: "select",
-      id: "mode",
-      name: "Mode",
-      category: "mode",
-      description: "Session operating mode",
-      currentValue: this.mode,
-      options: ACP_MODES.map((mode) => ({
-        value: mode.id,
-        name: mode.name,
-        description: mode.description ?? null,
-      })),
-    });
     if (this.settings.approvals) {
       options.push({
         type: "select",
@@ -695,10 +666,6 @@ export class PiAcpSession {
     return options;
   }
 
-  get sessionModeId(): string {
-    return this.mode;
-  }
-
   get currentApprovalMode(): ApprovalMode {
     return this.approvalMode;
   }
@@ -710,46 +677,6 @@ export class PiAcpSession {
     this.approvalMode = modeId;
     this.persistApprovalMode();
     this.publishConfigOptions();
-  }
-
-  modeState(): SessionModeState {
-    return {
-      currentModeId: this.mode,
-      availableModes: ACP_MODES.map((mode) => ({ ...mode })),
-    };
-  }
-
-  setMode(modeId: string): void {
-    if (!isSessionMode(modeId)) throw invalidParams(`unknown session mode: ${modeId}`);
-    if (modeId === this.mode) return;
-    this.mode = modeId;
-    this.applyModeTools();
-    this.persistMode();
-    this.emit({ sessionUpdate: "current_mode_update", currentModeId: modeId });
-    this.publishConfigOptions();
-  }
-
-  private applyModeTools(): void {
-    const session = this.session;
-    if (!isReadOnlyMode(this.mode)) {
-      if (this.toolsBeforeReadOnly === undefined) return;
-      const restore = new Set([...this.toolsBeforeReadOnly, ...session.getActiveToolNames()]);
-      this.toolsBeforeReadOnly = undefined;
-      session.setActiveToolsByName([...restore]);
-      return;
-    }
-    this.toolsBeforeReadOnly ??= session.getActiveToolNames();
-    session.setActiveToolsByName(
-      session.getActiveToolNames().filter((name) => !READ_ONLY_BLOCKED_TOOLS.has(name)),
-    );
-  }
-
-  private persistMode(): void {
-    try {
-      this.session.sessionManager.appendCustomEntry("acp.mode", { mode: this.mode });
-    } catch (error: unknown) {
-      logDebug(`could not persist ACP mode: ${errorMessage(error)}`);
-    }
   }
 
   private persistApprovalMode(): void {
@@ -767,17 +694,6 @@ export class PiAcpSession {
       if (entry?.type !== "custom" || entry.customType !== APPROVAL_MODE_ENTRY) continue;
       const data = entry.data as { mode?: unknown } | undefined;
       if (typeof data?.mode === "string" && isApprovalMode(data.mode)) this.approvalMode = data.mode;
-      break;
-    }
-  }
-
-  private restoreMode(): void {
-    const branch = this.session.sessionManager.getBranch();
-    for (let index = branch.length - 1; index >= 0; index -= 1) {
-      const entry = branch[index];
-      if (entry?.type !== "custom" || entry.customType !== "acp.mode") continue;
-      const data = entry.data as { mode?: unknown } | undefined;
-      if (typeof data?.mode === "string" && isSessionMode(data.mode)) this.mode = data.mode;
       break;
     }
   }

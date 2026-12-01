@@ -38,7 +38,6 @@ export async function runBuiltinCommand(
         ["Adapter", `pi acp ${VERSION} (pi ${piInstallation().version})`],
         ["Model", model !== undefined ? `${modelValue(model)} (${model.name})` : "(none)"],
         ["Thinking", thinkingLabel(pi.thinkingLevel)],
-        ["Mode", session.sessionModeId],
         ["Approvals", session.currentApprovalMode],
         ["Auto-compaction", pi.autoCompactionEnabled ? "on" : "off"],
         ["Workspace", session.cwd],

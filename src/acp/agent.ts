@@ -30,8 +30,6 @@ import {
   type ResumeSessionResponse,
   type SetSessionConfigOptionRequest,
   type SetSessionConfigOptionResponse,
-  type SetSessionModeRequest,
-  type SetSessionModeResponse,
 } from "@agentclientprotocol/sdk";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -62,7 +60,7 @@ import {
 } from "./auth.ts";
 import { runBuiltinCommand } from "./builtin-commands.ts";
 import { isBuiltinCommand, isNativeAuthCommand, parseSlashCommand } from "./commands.ts";
-import { CONFIG_APPROVALS, CONFIG_MODE, CONFIG_MODEL, CONFIG_THINKING } from "./config-options.ts";
+import { CONFIG_APPROVALS, CONFIG_MODEL, CONFIG_THINKING } from "./config-options.ts";
 import { delegationFromClient } from "./delegation.ts";
 import { authRequired, internalError, invalidParams, looksLikeAuthError } from "./errors.ts";
 import { acpInclusiveForkCapabilityMeta, mergeCapabilityMeta } from "./fork-capability.ts";
@@ -791,7 +789,6 @@ export class PiAcpAgent implements AcpAgent {
     return {
       sessionId: session.sessionId,
       configOptions: session.configOptions(),
-      modes: session.modeState(),
       _meta: piMeta({
         sessionFile: session.session.sessionFile ?? null,
         diagnostics: session.diagnostics,
@@ -824,7 +821,6 @@ export class PiAcpAgent implements AcpAgent {
     void this.publishSurfaces(session);
     return {
       configOptions: session.configOptions(),
-      modes: session.modeState(),
       _meta: piMeta({
         sessionFile: stored.path,
         diagnostics: session.diagnostics,
@@ -855,7 +851,6 @@ export class PiAcpAgent implements AcpAgent {
     void this.publishSurfaces(session);
     return {
       configOptions: session.configOptions(),
-      modes: session.modeState(),
       _meta: piMeta({
         sessionFile: stored.path,
         diagnostics: session.diagnostics,
@@ -910,7 +905,6 @@ export class PiAcpAgent implements AcpAgent {
     return {
       sessionId: session.sessionId,
       configOptions: session.configOptions(),
-      modes: session.modeState(),
       _meta: piMeta({
         sessionFile: session.session.sessionFile ?? null,
         forkedFrom: params.sessionId,
@@ -1055,23 +1049,12 @@ export class PiAcpAgent implements AcpAgent {
     await session.cancel();
   }
 
-  async setSessionMode(params: SetSessionModeRequest): Promise<SetSessionModeResponse> {
-    const session = await this.requireOrRestore(params.sessionId);
-    session.setMode(params.modeId);
-    return {};
-  }
-
   async setSessionConfigOption(
     params: SetSessionConfigOptionRequest,
   ): Promise<SetSessionConfigOptionResponse> {
     const session = await this.requireOrRestore(params.sessionId);
     const value = params.value;
     switch (params.configId) {
-      case CONFIG_MODE: {
-        if (typeof value !== "string") throw invalidParams("mode must be a string");
-        session.setMode(value);
-        break;
-      }
       case CONFIG_MODEL: {
         if (typeof value !== "string") throw invalidParams("model must be a string");
         if (session.isRunning) throw invalidParams("cannot switch models while a turn is running");

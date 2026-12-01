@@ -38,11 +38,11 @@ export function isApprovalMode(value: string): value is ApprovalMode {
  * behavior, so each label carries it.
  */
 export const APPROVAL_MODE_OPTIONS: readonly { value: ApprovalMode; name: string; description: string }[] = [
-	{ value: "policy", name: "Policy (per approvals.json)", description: "allow / ask / deny rules from approvals.json" },
-	{ value: "yolo", name: "YOLO (allow all)", description: "run every tool call without asking" },
+	{ value: "policy", name: "Policy", description: "allow / ask / deny rules from approvals.json" },
+	{ value: "yolo", name: "YOLO", description: "run every tool call without asking" },
 	{
 		value: "readonly",
-		name: "Read-only (deny writes)",
+		name: "Read-only",
 		description: "deny shell, file writes, and MCP tools; allow reads",
 	},
 ];

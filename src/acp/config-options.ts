@@ -10,7 +10,6 @@ import { modelLookupCandidates } from "./model-aliases.ts";
 
 export const CONFIG_MODEL = "model";
 export const CONFIG_THINKING = "thinking";
-export const CONFIG_MODE = "mode";
 export const CONFIG_APPROVALS = "approvals";
 
 const THINKING_LABELS: Record<string, string> = {

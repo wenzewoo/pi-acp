@@ -93,11 +93,7 @@ pi acp --terminal-login    # 打开 Pi 的登录流程
     客户端渲染成原生允许/拒绝；`--no-approvals` 或 `PI_ACP_APPROVALS=0` 关闭
   - `ask` 工具：模型可向用户提问，有选项走 elicitation 表单（客户端不支持则退到
     `request_permission`），无选项要求自由文本
-- 会话配置：模型、thinking、自动压缩，以及新增的 Mode 选择器
-- 会话模式：`session/set_mode`、`current_mode_update`
-  - `code`：完整读写和执行，多步任务提示用 `plan` 维护计划
-  - `ask`：只读问答
-  - `architect`：只读规划，鼓励用 `plan` 维护计划
+- 会话配置：模型、thinking、自动压缩、审批策略
 - 计划：`plan` 工具默认注册；ACP `plan` update 默认发送，被客户端拒绝后自动停发；
   `session/load` 会恢复计划
 - 会话标题：首条用户消息自动命名（截断 60 字符）并发 `session_info_update`，同时写入
@@ -110,17 +106,6 @@ pi acp --terminal-login    # 打开 Pi 的登录流程
 - 压缩、重试通知、session info、available commands、config option 更新
 - 额外工作区根目录 `additionalDirectories`
 - `_pi/*` 和 `_session/steering` 扩展方法
-
-## 会话模式如何工作
-
-模式同时做两层限制：
-
-1. 进入 `ask` / `architect` 时，从 Pi 的 active tools 中移除 `edit`、`write`、
-   `bash`、`powershell`。
-2. 插件注入一个 Pi 内联扩展，在 `tool_call` 阶段阻断上述工具，防止其他工具通过
-   `executeTool` 绕过限制。
-
-模式保存在 Pi 会话的自定义 entry 中，`session/load` 会恢复。
 
 ## 审批与提问
 
@@ -137,8 +122,7 @@ allowlist 和阻断调用。
 | `YOLO` | 全部直接执行，不询问、不拒绝，`approvals.json` 被忽略 |
 | `Read-only` | `bash`/`powershell`/`write`/`edit` 和 `mcp__*` 一律拒绝，其余工具放行；`approvals.json` 的 `deny` 仍然生效 |
 
-- 审批模式与会话模式（`code`/`ask`/`architect`）相互独立，两层限制同时生效。
-- 模式保存在 Pi 会话的自定义 entry 中，`session/load` 会恢复。
+- 审批模式保存在 Pi 会话的自定义 entry 中，`session/load` 会恢复。
 - `--no-approvals` / `PI_ACP_APPROVALS=0` 整体关闭审批，此时不提供该下拉。
 
 ### `approvals.json`
@@ -190,12 +174,9 @@ allowlist 和阻断调用。
 Pi 核心没有内置计划状态。本插件注册一个 `plan` 工具，模型可以一次
 提交完整步骤列表和状态，插件把状态持久化到 Pi 会话中。
 
-工具默认注册，与客户端能力和模式都无关；客户端显式声明 `plan: false` 才关闭。
+工具默认注册，与客户端能力无关；客户端显式声明 `plan: false` 才关闭。
 ACP `plan` session update 只在客户端声明 `plan` 能力时发送，避免不认识该更新的
 客户端报错后中断整条 `session/update` 通道。
-
-三种模式各自注入不同的模式提示，`code` 和 `architect` 都会提示模型用 `plan`
-维护计划，`ask` 不提。
 
 ## 限制
 
@@ -204,8 +185,7 @@ ACP `plan` session update 只在客户端声明 `plan` 能力时发送，避免�
 - 不声明 MCP SSE 传输（已由 MCP 规范废弃）；stdio 和 Streamable HTTP 可用。
 - Pi 核心不创建 ACP 子会话，因此不发送 `subagent_update`。如果第三方 subagent
   扩展通过 Pi event bus 发出事件，它们会以 `_meta` 扩展事件转发，供客户端自行适配。
-- 模式里的只读限制是工具级限制，不是操作系统沙箱。`ask` / `architect` 下仍应只
-  打开可信项目。
+- 审批的 `readonly` 模式是工具级限制，不是操作系统沙箱；仍应只打开可信项目。
 
 ## 开发
 
@@ -226,5 +206,5 @@ PI_ACP_PI_PACKAGE_DIR="$HOME/.pi/agent/install/releases/$(cat "$HOME/.pi/agent/i
 ## 来源
 
 ACP 引擎基于 Apache-2.0 的 [@openma/pi-acp](https://github.com/openma-ai/pi-acp)
-适配，并改造成 Pi 插件，增加原生模式、计划、标准 systemPrompt、通知/压缩能力
-门控和 `pi acp` 集成。见 `NOTICE` 和 `LICENSE`。
+适配，并改造成 Pi 插件，增加计划、标准 systemPrompt、通知/压缩能力门控和
+`pi acp` 集成。见 `NOTICE` 和 `LICENSE`。
