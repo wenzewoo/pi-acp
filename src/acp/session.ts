@@ -61,7 +61,7 @@ import {
   isApprovalMode,
   type ApprovalMode,
 } from "./approvals-config.ts";
-import { createPlanTool, PLAN_ENTRY_TYPE, PlanState } from "./plan.ts";
+import { createPlanTool, PLAN_ENTRY_TYPE, PLAN_PROMPT_APPEND, PlanState } from "./plan.ts";
 import type { SystemPromptSpec } from "./system-prompt.ts";
 import { resolveAliasedCliModel } from "./model-aliases.ts";
 import {
@@ -361,8 +361,15 @@ export class PiAcpSession {
             ...(mcp.servers.length > 0 ? [...piMcpExtensions(dir), mcp.extension] : []),
           ],
           systemPromptOverride: (base) => this.systemPrompt?.replace ?? base,
-          appendSystemPromptOverride: (base) =>
-            this.systemPrompt?.append !== undefined ? [...base, this.systemPrompt.append] : base,
+          appendSystemPromptOverride: (base) => {
+            const appended = [...base];
+            if (this.systemPrompt?.append !== undefined) appended.push(this.systemPrompt.append);
+            // A replaced system prompt suppresses Pi's generated rules section.
+            if (this.features.planTool && this.systemPrompt?.replace !== undefined) {
+              appended.push(PLAN_PROMPT_APPEND);
+            }
+            return appended;
+          },
         },
       });
       const customTools: ToolDefinition[] = [];
