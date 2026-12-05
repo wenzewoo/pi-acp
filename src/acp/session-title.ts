@@ -20,8 +20,10 @@ const MAX_TOKENS = 24;
 
 const INSTRUCTIONS = [
   "Write a title for a coding session.",
-  "Rules: 3 to 6 words, no quotes, no trailing period, no prefix like 'Title:'.",
+  "Rules: 3 to 6 words (or the equivalent short phrase), no quotes, no trailing period,",
+  "no prefix like 'Title:'.",
   "Name the task or the area of the code, not the act of asking.",
+  "Write the title in the language of the request; never translate it into English.",
   "Answer with the title only.",
 ].join(" ");
 
@@ -52,6 +54,22 @@ export function normalizeTitle(raw: string): string | undefined {
     .trim();
   if (title === "") return undefined;
   return title.length > MAX_TITLE ? `${title.slice(0, MAX_TITLE - 1)}…` : title;
+}
+
+const SCRIPTS: readonly (readonly [RegExp, string])[] = [
+  [/[\u3040-\u30ff]/, "Japanese"],
+  [/[\uac00-\ud7af]/, "Korean"],
+  [/[\u4e00-\u9fff]/, "Chinese"],
+  [/[\u0400-\u04ff]/, "Russian"],
+  [/[\u0600-\u06ff]/, "Arabic"],
+  [/[\u0590-\u05ff]/, "Hebrew"],
+  [/[\u0e00-\u0e7f]/, "Thai"],
+  [/[\u0900-\u097f]/, "Hindi"],
+];
+
+/** Language of a prompt, from the first non-Latin script that appears; undefined otherwise. */
+export function promptLanguage(text: string): string | undefined {
+  return SCRIPTS.find(([pattern]) => pattern.test(text))?.[1];
 }
 
 function clip(text: string, limit: number): string {
@@ -99,6 +117,9 @@ export async function summarizeTitle(input: TitleSummaryInput): Promise<string |
     })
     .find((text) => text !== "");
 
+  const language = promptLanguage(firstUser);
+  const systemPrompt =
+    language === undefined ? INSTRUCTIONS : `${INSTRUCTIONS}\nWrite the title in ${language}.`;
   const body = [
     "Request:",
     clip(firstUser, MAX_PROMPT_CHARS),
@@ -113,7 +134,7 @@ export async function summarizeTitle(input: TitleSummaryInput): Promise<string |
     const response = await input.modelRuntime.completeSimple(
       model,
       {
-        systemPrompt: INSTRUCTIONS,
+        systemPrompt,
         messages: [{ role: "user", content: body, timestamp: Date.now() }],
       },
       { maxTokens: MAX_TOKENS, temperature: 0.2, signal },
