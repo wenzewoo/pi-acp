@@ -94,6 +94,7 @@ Every option also has an environment variable:
 | `--session-dir <path>` | `PI_ACP_SESSION_DIR` | Session storage directory |
 | `--trust-projects` | `PI_ACP_TRUST_PROJECTS=1` | Load project `.pi/` resources |
 | `--no-delegation` | `PI_ACP_DELEGATION=0` | Do not use client fs/terminal capabilities |
+| `--no-subagents` | `PI_ACP_SUBAGENTS=0` | Do not register the `subagent` tool |
 
 `PI_ACP_DEBUG=1` writes verbose diagnostics to stderr. stdout carries ACP only.
 
@@ -120,10 +121,20 @@ Every option also has an environment variable:
 - Standard ACP `systemPrompt` (`append` / `override`) plus the legacy `_meta.systemPrompt`
 - Slash commands: the adapter's own commands — `/status`, `/compact`, `/session`, `/export`,
   `/command` — plus your own prompt templates (`<agent dir>/prompts/*.md`,
-  `<project>/.pi/prompts/*.md`) and one flat command per skill, `/skills:<name> [instructions]`,
-  so the command list itself is the skill menu. Commands injected by extensions, resources shipped
+  `<project>/.pi/prompts/*.md`), one flat command per skill, `/skills:<name> [instructions]`, and
+  one `/subagent:<name> <task>` per subagent at the end of the list, so the command list itself is
+  the skill menu. Commands injected by extensions, resources shipped
   by packages, and pi's other native commands stay with Pi and are not advertised (typing
   `/skill:<name>` still works)
+- Subagents: the `subagent` tool runs tasks in agents with their own context window, tool set and
+  system prompt; `tasks: [...]` runs several in parallel. Clients that advertise
+  `clientCapabilities.subagents` (Zed does) see each child as a session with `subagent_update`
+  state, its own title, `requires_action` while an approval is pending and `idle` with its usage;
+  other clients get the answer as the tool result. Agents are markdown files with frontmatter in
+  `<agent dir>/agents/*.md`, plus `.pi/agents/*.md` for a trusted project; `--no-subagents`
+  removes the tool. ACP has no toolbar surface, so each agent is also published as the slash
+  command `/subagent:<name> <task>`, which runs that one child directly without a parent model
+  turn — the manual entry point in the client's command menu
 - MCP: stdio and Streamable HTTP; client `mcpServers` are registered with Pi's MCP extension
 - Usage: per-turn `usage_update` and usage in the prompt response
 - Compaction, retry notices, session info, available commands, config option updates

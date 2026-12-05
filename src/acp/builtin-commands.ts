@@ -5,7 +5,7 @@
 import { statSync } from "node:fs";
 import { errorMessage } from "../log.ts";
 import { piInstallation } from "../pi/api.ts";
-import { SKILL_COMMAND_PREFIX } from "./commands.ts";
+import { SKILL_COMMAND_PREFIX, SUBAGENT_COMMAND_PREFIX } from "./commands.ts";
 import { modelValue, thinkingLabel } from "./config-options.ts";
 import type { Skill } from "@earendil-works/pi-coding-agent";
 import type { PiAcpSession } from "./session.ts";
@@ -97,6 +97,71 @@ function skillCommandOutcome(
   return { prompt: `/skill:${skill.name}${args.length > 0 ? ` ${args}` : ""}` };
 }
 
+/**
+ * `/subagent:<name> <task>`: run a child session without a model turn in the
+ * parent. The child still announces itself, so a client that supports subagent
+ * sessions shows the same card a model-driven delegation would.
+ */
+async function subagentCommandOutcome(
+  session: PiAcpSession,
+  name: string,
+  args: string,
+): Promise<CommandOutcome> {
+  const agentName = name.slice(SUBAGENT_COMMAND_PREFIX.length);
+  if (args === "") return { text: `**Usage:** \`/${name} <task>\`` };
+  const started = Date.now();
+  const toolCallId = `user-subagent-${Date.now().toString(36)}`;
+  const firstLine = args.split("\n", 1)[0] ?? agentName;
+  session.emit({
+    sessionUpdate: "tool_call",
+    toolCallId,
+    title: `${agentName}: ${firstLine.length > 60 ? `${firstLine.slice(0, 59)}…` : firstLine}`,
+    name: "subagent",
+    kind: "other",
+    status: "in_progress",
+    rawInput: { agent: agentName, task: args },
+  });
+  try {
+    const { outcome, error } = await session.runSubagentCommand(agentName, args);
+    if (error !== undefined || outcome === undefined) {
+      session.emit({ sessionUpdate: "tool_call_update", toolCallId, status: "failed" });
+      return { text: `**⚠ ${error ?? "the subagent returned no result"}**` };
+    }
+    session.emit({
+      sessionUpdate: "tool_call_update",
+      toolCallId,
+      status: outcome.cancelled ? "failed" : "completed",
+      content: [
+        {
+          type: "content",
+          content: {
+            type: "text",
+            text: outcome.text === "" ? "(no text)" : outcome.text,
+          },
+        },
+      ],
+      rawOutput: { childSessionId: outcome.childSessionId, stopReason: outcome.stopReason },
+    });
+    return {
+      text: [
+        table([
+          ["Agent", code(agentName)],
+          ["Status", outcome.stopReason],
+          ["Duration", formatDuration(Date.now() - started)],
+          ["Tokens", outcome.stats.tokens.total.toLocaleString()],
+          ["Cost", `$${outcome.stats.cost.toFixed(4)}`],
+          ["Child session", code(outcome.childSessionId)],
+        ]),
+        "",
+        outcome.text === "" ? "> The subagent produced no text." : outcome.text,
+      ].join("\n"),
+    };
+  } catch (error: unknown) {
+    session.emit({ sessionUpdate: "tool_call_update", toolCallId, status: "failed" });
+    return { text: `**⚠ Subagent failed** — ${errorMessage(error)}` };
+  }
+}
+
 export async function runBuiltinCommand(
   session: PiAcpSession,
   name: string,
@@ -104,6 +169,7 @@ export async function runBuiltinCommand(
 ): Promise<CommandOutcome | undefined> {
   const pi = session.session;
   if (name.startsWith(SKILL_COMMAND_PREFIX)) return skillCommandOutcome(pi, name, args);
+  if (name.startsWith(SUBAGENT_COMMAND_PREFIX)) return subagentCommandOutcome(session, name, args);
   switch (name) {
     case "status": {
       const model = pi.model;

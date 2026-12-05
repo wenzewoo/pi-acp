@@ -5,6 +5,21 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+- Subagents: the model can call a new `subagent` tool to run tasks in child `AgentSession`s
+  with their own context window, tool allowlist, model and appended system prompt. A call passes
+  either `agent` + `task` or `tasks: [...]`, which runs up to 8 children with 4 in flight, so one
+  call can show several children at once. Every subagent is also published as the slash command
+  `/subagent:<name> <task>`, which runs that child directly without a parent model turn — ACP has
+  no toolbar surface, so the command list is the manual entry point. Agents are
+  markdown files with `name` / `description` frontmatter in `<agent dir>/agents/*.md`, plus
+  `.pi/agents/*.md` for a trusted project. Clients that advertise
+  `clientCapabilities.subagents` (Zed 1.31 does) get the child announced with `subagent_update`
+  — title, description, `running`, `requires_action` while an approval is pending, and `idle`
+  with the child's usage — followed by the child's own `session/update` frames on the child
+  session id. Other clients simply get the child's answer as the tool result. A child inherits
+  the parent's approval policy and workspace boundary, writes its transcript to its own session
+  file with an `acp.subagent` marker, and never widens the parent's "always allow" set. Turn it
+  off with `--no-subagents` / `PI_ACP_SUBAGENTS=0`
 - Shrunk the advertised slash command surface to the commands the adapter implements itself plus
   the user's own commands: `/status`, `/compact`, `/session`, `/export`, `/command`, the user's
   prompt templates, and one command per skill. `/model`, `/thinking`, `/autocompact`, `/name`,

@@ -89,6 +89,7 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 | `--session-dir <path>` | `PI_ACP_SESSION_DIR` | 会话存储目录 |
 | `--trust-projects` | `PI_ACP_TRUST_PROJECTS=1` | 加载项目 `.pi/` 资源 |
 | `--no-delegation` | `PI_ACP_DELEGATION=0` | 不使用客户端的文件系统/终端能力 |
+| `--no-subagents` | `PI_ACP_SUBAGENTS=0` | 不注册 `subagent` 工具 |
 
 `PI_ACP_DEBUG=1` 会把详细诊断写到 stderr。stdout 始终只用于 ACP 协议。
 
@@ -114,9 +115,17 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 - 标准 ACP `systemPrompt`（`append` / `override`），同时兼容旧的 `_meta.systemPrompt`
 - Slash commands：适配器自己的命令 —— `/status`、`/compact`、`/session`、`/export`、`/command`
   —— 加上你自己写的 Prompt 模板（`<agent dir>/prompts/*.md`、`<project>/.pi/prompts/*.md`）以及
-  每个技能一条扁平命令 `/skills:<name> [instructions]`，命令面板本身就是技能菜单。扩展注入的
+  每个技能一条扁平命令 `/skills:<name> [instructions]`，最后是每个 subagent 一条
+  `/subagent:<name> <task>`；命令面板本身就是技能菜单。扩展注入的
   命令、包自带的资源、Pi 其他原生命令仍由 Pi 处理、不再发布（直接输入 `/skill:<name>` 依然
   可用）
+- 子代理：`subagent` 工具把任务交给有独立上下文、工具集和系统提示词的 agent 执行，`tasks: [...]`
+  可并行跑多个。声明 `clientCapabilities.subagents` 的客户端（Zed 已声明）会为每个子会话显示
+  独立卡片、`subagent_update` 状态和标题，审批期间为 `requires_action`，结束时为带 usage 的
+  `idle`；不支持该能力的客户端则直接拿到工具结果。agent 是带 frontmatter 的 markdown 文件，
+  放在 `<agent dir>/agents/*.md`，受信任项目还可读 `.pi/agents/*.md`；`--no-subagents` 移除该工具。
+  ACP 没有工具栏入口，所以每个 agent 同时发布成斜杠命令 `/subagent:<name> <task>`，直接跑该
+  子会话、不经父会话模型，就是命令面板里的手动入口
 - MCP：stdio 和 Streamable HTTP，客户端的 `mcpServers` 注册到 Pi 的 MCP 扩展
 - 用量：每轮 `usage_update` 和 prompt 响应中的 usage
 - 压缩、重试通知、session info、available commands、config option 更新

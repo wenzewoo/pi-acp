@@ -17,6 +17,8 @@ export interface Settings {
   delegation: boolean;
   /** Ask the client to approve bash/write/edit before they run. */
   approvals: boolean;
+  /** Register the `subagent` tool so the model can run tasks in subagents. */
+  subagents: boolean;
   /** Custom session directory (pi `--session-dir`). */
   sessionDir: string | undefined;
 }
@@ -37,6 +39,7 @@ Options:
   --trust-projects          Load project .pi/ resources everywhere (env PI_ACP_TRUST_PROJECTS=1)
   --no-delegation           Never use client fs/terminal delegation (env PI_ACP_DELEGATION=0)
   --no-approvals            Run bash/write/edit without client approval (env PI_ACP_APPROVALS=0)
+  --no-subagents            Do not register the subagent tool (env PI_ACP_SUBAGENTS=0)
 
 The server speaks ACP protocol version 1 over stdio. Diagnostics go to stderr;
 PI_ACP_DEBUG=1 enables verbose stderr logging.
@@ -56,6 +59,7 @@ export function resolveSettings(argv: readonly string[]): Settings {
   let trustProjects = envFlag("PI_ACP_TRUST_PROJECTS") ?? false;
   let delegation = envFlag("PI_ACP_DELEGATION") ?? true;
   let approvals = envFlag("PI_ACP_APPROVALS") ?? true;
+  let subagents = envFlag("PI_ACP_SUBAGENTS") ?? true;
 
   const take = (index: number, flag: string): string => {
     const value = argv[index + 1];
@@ -98,6 +102,9 @@ export function resolveSettings(argv: readonly string[]): Settings {
       case "--no-approvals":
         approvals = false;
         break;
+      case "--no-subagents":
+        subagents = false;
+        break;
       case "--terminal-login":
       case "--version":
       case "--help":
@@ -120,6 +127,7 @@ export function resolveSettings(argv: readonly string[]): Settings {
     trustProjects,
     delegation,
     approvals,
+    subagents,
     sessionDir:
       sessionDir !== undefined
         ? isAbsolute(sessionDir)

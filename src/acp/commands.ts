@@ -1,12 +1,15 @@
 /**
  * Slash command surface published as ACP `available_commands_update`: the adapter's
- * own commands, the prompt templates the user wrote, and one command per skill.
+ * own commands, the prompt templates the user wrote, one command per subagent and
+ * one per skill.
  * pi's native slash commands, commands registered by extensions and templates
  * shipped by packages stay with pi and are not advertised.
  */
 
 import type { AvailableCommand } from "@agentclientprotocol/sdk";
 import type { PromptTemplate, Skill } from "@earendil-works/pi-coding-agent";
+import { piMeta } from "./meta.ts";
+import type { SubagentConfig } from "./subagents/agents.ts";
 
 export interface BuiltinCommand extends AvailableCommand {
   name: string;
@@ -37,10 +40,20 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
 /** Prefix for one advertised command per skill: `/skills:<name> [instructions]`. */
 export const SKILL_COMMAND_PREFIX = "skills:";
 
+/**
+ * Prefix for one advertised command per subagent: `/subagent:<name> <task>`.
+ *
+ * ACP has no toolbar or "run this agent" surface, so the command list is the only
+ * place a client can offer manual invocation; the command runs the child session
+ * directly, without a model turn in the parent.
+ */
+export const SUBAGENT_COMMAND_PREFIX = "subagent:";
+
 export function isBuiltinCommand(name: string): boolean {
   return (
     BUILTIN_COMMANDS.some((command) => command.name === name) ||
-    name.startsWith(SKILL_COMMAND_PREFIX)
+    name.startsWith(SKILL_COMMAND_PREFIX) ||
+    name.startsWith(SUBAGENT_COMMAND_PREFIX)
   );
 }
 
@@ -80,6 +93,7 @@ export function parseSlashCommand(text: string): ParsedSlashCommand | undefined 
 export function availableCommandsFor(
   skills: readonly Skill[],
   prompts: readonly PromptTemplate[],
+  agents: readonly SubagentConfig[] = [],
 ): AvailableCommand[] {
   const list: AvailableCommand[] = [...BUILTIN_COMMANDS];
   const seen = new Set(list.map((command) => command.name));
@@ -103,6 +117,16 @@ export function availableCommandsFor(
       description: skill.description,
       input: { hint: "instructions for the skill" },
       _meta: { pi: { source: "skill", path: skill.filePath } },
+    });
+  }
+  // Adapter commands, then the user's prompts and skills, then subagents: the manual
+  // entries a user reaches for least often sit at the bottom of the menu.
+  for (const agent of agents) {
+    push({
+      name: `${SUBAGENT_COMMAND_PREFIX}${agent.name}`,
+      description: agent.description,
+      input: { hint: "task for this subagent" },
+      _meta: piMeta({ source: "agent", path: agent.filePath }),
     });
   }
   return list;

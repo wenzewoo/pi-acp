@@ -52,6 +52,10 @@ import { nextAssistantMessageId } from "./message-id.ts";
 import { piMeta } from "./meta.ts";
 import { piMcpExtensions, planAcpMcpServers } from "./mcp.ts";
 import { createAskTool } from "./ask.ts";
+import { createSubagentTool } from "./subagents/tool.ts";
+import { discoverSubagents, type SubagentConfig } from "./subagents/agents.ts";
+import { runSubagent, type SubagentOutcome } from "./subagents/child.ts";
+import { stubTheme } from "./theme.ts";
 import { createApprovalExtension } from "./approvals.ts";
 import {
   APPROVAL_MODE_ENTRY,
@@ -132,29 +136,6 @@ function readFileOrNull(path: string): string | null {
   }
 }
 
-/** Placeholder theme for extensions that read `ctx.ui.theme` outside the TUI. */
-function stubTheme(): AgentSession["resourceLoader"] extends {
-  getThemes(): { themes: (infer T)[] };
-}
-  ? T
-  : never {
-  const identity = (_: unknown, text?: string): string =>
-    typeof text === "string" ? text : String(_);
-  return new Proxy(
-    {},
-    {
-      get: (_target, prop) => {
-        if (prop === "name") return "acp";
-        if (prop === "getColorMode") return () => "256color";
-        if (prop === "getThinkingBorderColor" || prop === "getBashModeBorderColor")
-          return () => (s: string) => s;
-        if (prop === "getFgAnsi" || prop === "getBgAnsi") return () => "";
-        return identity;
-      },
-    },
-  ) as never;
-}
-
 const MAX_TITLE = 60;
 
 /** Session title from the first prompt: first non-empty line, trimmed and capped. */
@@ -196,6 +177,8 @@ export class PiAcpSession {
   private readonly systemPrompt: SystemPromptSpec | undefined;
   /** Tools the user approved for the rest of this session. */
   private readonly approvedTools = new Set<string>();
+  /** Live subagent sessions, aborted when this session closes. */
+  private readonly childSessions = new Set<AgentSession>();
 
   private constructor(options: SessionOpenOptions) {
     this.cwd = options.cwd;
@@ -380,6 +363,25 @@ export class PiAcpSession {
               if (update !== undefined) this.emit(update);
             },
           }),
+        );
+      }
+      if (settings.subagents) {
+        customTools.push(
+          createSubagentTool({
+            conn: this.conn,
+            parentSessionId: () => this._sessionId,
+            cwd,
+            agentDir: dir,
+            modelRuntime,
+            settings,
+            features: this.features,
+            scope: this.scope,
+            scopeEnabled,
+            trusted,
+            approvalMode: () => this.approvalMode,
+            onChild: (child) => this.childSessions.add(child),
+            onClosed: (child) => this.childSessions.delete(child),
+          }) as ToolDefinition,
         );
       }
       let model;
@@ -704,7 +706,68 @@ export class PiAcpSession {
     return availableCommandsFor(
       this.session.resourceLoader.getSkills().skills,
       this.session.promptTemplates,
+      this.subagentAgents(),
     );
+  }
+
+  /** Subagents this session can hand work to; project agents only when trusted. */
+  subagentAgents(): SubagentConfig[] {
+    if (!this.settings.subagents || this.runtime === undefined) return [];
+    return discoverSubagents({
+      cwd: this.cwd,
+      agentDir: this.runtime.services.agentDir,
+      scope: this.subagentScope(),
+    }).agents;
+  }
+
+  private subagentScope(): "user" | "both" {
+    if (this.runtime === undefined) return "user";
+    const agentDir = this.runtime.services.agentDir;
+    return this.resolveProjectTrust(this.cwd, agentDir) ? "both" : "user";
+  }
+
+  /**
+   * Run one subagent outside a model turn, for the `/subagent:<name> <task>`
+   * command. The child announces itself exactly like a model-driven one.
+   */
+  async runSubagentCommand(
+    name: string,
+    task: string,
+  ): Promise<{ outcome?: SubagentOutcome; error?: string }> {
+    if (!this.settings.subagents) return { error: "subagents are disabled (--no-subagents)" };
+    const agentDir = this.runtime.services.agentDir;
+    const trusted = this.subagentScope() === "both";
+    const agents = discoverSubagents({
+      cwd: this.cwd,
+      agentDir,
+      scope: trusted ? "both" : "user",
+    }).agents;
+    const agent = agents.find((candidate) => candidate.name === name);
+    if (agent === undefined) {
+      const known = agents.map((candidate) => `\`${candidate.name}\``).join(", ");
+      return {
+        error: `Unknown subagent \`${name}\`${known === "" ? "" : ` — available: ${known}`}`,
+      };
+    }
+    const outcome = await runSubagent({
+      conn: this.conn,
+      parentSessionId: () => this._sessionId,
+      cwd: this.cwd,
+      agentDir,
+      modelRuntime: this.runtime.services.modelRuntime,
+      settings: this.settings,
+      features: this.features,
+      scope: this.scope,
+      scopeEnabled: additionalDirectoriesSupported(),
+      trusted,
+      approvalMode: () => this.approvalMode,
+      agent,
+      task,
+      signal: undefined,
+      onChild: (child) => this.childSessions.add(child),
+      onClosed: (child) => this.childSessions.delete(child),
+    });
+    return { outcome };
   }
 
   publishCommands(): void {
@@ -907,6 +970,12 @@ export class PiAcpSession {
       // ignore
     }
     if (this.inflight !== undefined) this.settle();
+    for (const child of this.childSessions) {
+      await child
+        .abort()
+        .catch((error: unknown) => logDebug(`subagent abort failed: ${errorMessage(error)}`));
+    }
+    this.childSessions.clear();
     await this.flush().catch((error: unknown) =>
       logDebug(`close delivery failed: ${errorMessage(error)}`),
     );

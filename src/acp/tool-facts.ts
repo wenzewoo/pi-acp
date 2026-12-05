@@ -105,6 +105,28 @@ export function classifyToolCall(
     }
     case "ls":
       return facts("search", displayPath !== undefined ? `List ${displayPath}` : "List directory");
+    case "subagent":
+    case "delegate": {
+      // The card must say which agents ran without being expanded.
+      const tasks = record["tasks"];
+      if (Array.isArray(tasks) && tasks.length > 0) {
+        const names = tasks
+          .map((item) => asString(asRecord(item)["agent"]))
+          .filter((name): name is string => name !== undefined);
+        const listed = names.length > 0 ? `: ${names.join(", ")}` : "";
+        return facts("think", `${tasks.length} subagent${tasks.length === 1 ? "" : "s"}${listed}`);
+      }
+      const agent = asString(record["agent"]);
+      const task = asString(record["task"]);
+      return facts(
+        "think",
+        agent === undefined
+          ? "Subagent"
+          : task === undefined
+            ? `Subagent ${agent}`
+            : `${agent}: ${firstLine(task, 50)}`,
+      );
+    }
     default:
       break;
   }
