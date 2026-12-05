@@ -167,7 +167,10 @@ Every option also has an environment variable:
   `costUsd`, `stopReason`), and a settle-time `usage_update` refreshes the client's own context/cost
   indicator. None of it is written to the session file or sent to the model, and `session/load`
   does not replay it
-- Tool calls: ACP kinds, titles, file locations, structured diffs, image results, execution output
+- Tool calls: ACP kinds, titles, file locations, structured diffs, image results, execution output;
+a card title drops a leading `cd <session cwd> &&` (or `;` in PowerShell), shows a file inside the
+session relative to it, names the directory a search covers and the path argument of an MCP or
+extension tool, while `rawInput` and `locations` keep the originals
 - Client filesystem delegation: `fs/read_text_file`, `fs/write_text_file`
 - Client terminal delegation: `terminal/create`, `terminal/output`, `terminal/wait_for_exit`,
   `terminal/kill`, `terminal/release`

@@ -155,7 +155,9 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
   `tokens{input,output,cachedRead,cachedWrite,thought,total}`、`costUsd`、`stopReason`），
   并在每轮结束时用 `usage_update` 刷新客户端自己的上下文/花费指示器。以上都不写入会话文件、
   不发给模型，`session/load` 也不会重放
-- 工具调用：ACP 类型、标题、文件 location、结构化 diff、图片结果、执行输出
+- 工具调用：ACP 类型、标题、文件 location、结构化 diff、图片结果、执行输出；卡片标题会去掉开头的
+  `cd <会话 cwd> &&`（PowerShell 还有 `;` 分隔的写法），项目内的文件显示为相对路径，搜索类卡片标出
+  搜索目录，MCP 与扩展工具标出 path 参数；`rawInput` 与 `locations` 保留原值
 - 客户端文件系统委托：`fs/read_text_file`、`fs/write_text_file`
 - 客户端终端委托：`terminal/create`、`terminal/output`、`terminal/wait_for_exit`、
   `terminal/kill`、`terminal/release`

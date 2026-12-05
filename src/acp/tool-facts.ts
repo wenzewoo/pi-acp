@@ -3,7 +3,7 @@
  */
 
 import type { ToolCallLocation, ToolKind } from "@agentclientprotocol/sdk";
-import { isAbsolute, resolve as resolvePath } from "node:path";
+import { isAbsolute, resolve as resolvePath, sep } from "node:path";
 
 const MAX_TITLE_LENGTH = 80;
 
@@ -22,6 +22,53 @@ export function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
+}
+
+/**
+ * Drop leading `cd <cwd> &&` steps: pi's shell tool starts in `cwd`, so they are
+ * no-ops that push the real command out of the card title. Only an exact match on the
+ * session directory is removed; `cd ..`, `cd $PWD` or a symlinked path stay visible
+ * because their effect depends on the shell. Display only: `rawInput` keeps the
+ * command the user can re-run.
+ */
+const CD_PREFIX = /^\s*cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&\s*/;
+/** PowerShell also separates statements with `;`, which `&&` does not cover there. */
+const CD_PREFIX_SEMICOLON = /^\s*cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*(?:&&|;)\s*/;
+
+export function stripRedundantCd(command: string, cwd: string, semicolon = false): string {
+  const base = resolvePath(cwd);
+  const pattern = semicolon ? CD_PREFIX_SEMICOLON : CD_PREFIX;
+  let rest = command;
+  let stripped = false;
+  for (;;) {
+    const match = pattern.exec(rest);
+    if (match === null) break;
+    const target = match[1] ?? match[2] ?? match[3];
+    if (target === undefined || target.length === 0) break;
+    if (resolvePath(base, target) !== base) break;
+    rest = rest.slice(match[0].length);
+    stripped = true;
+  }
+  if (!stripped) return command;
+  // `cd <cwd> && \` + newline leaves a continuation that would become the first line.
+  const continued = rest.replace(/^\\[ \t]*\r?\n\s*/, "");
+  return continued.trim().length > 0 ? continued : command;
+}
+
+/**
+ * Card-title form of a path: absolute paths inside the session directory lose that
+ * prefix, because the session already says where the project is. Anything outside the
+ * session keeps its absolute form, and a relative input is left as the model wrote it.
+ */
+export function relativeDisplayPath(path: string, cwd: string): string {
+  if (!isAbsolute(path)) return path;
+  const base = resolvePath(cwd);
+  const absolute = resolvePath(path);
+  // The session directory itself has no relative form; "." is what a shell would use.
+  if (absolute === base) return ".";
+  const prefix = base.endsWith(sep) ? base : `${base}${sep}`;
+  // Compared verbatim: a case or symlink difference is left visible instead of guessed.
+  return absolute.startsWith(prefix) ? absolute.slice(prefix.length) : path;
 }
 
 function asString(value: unknown): string | undefined {
@@ -73,38 +120,54 @@ export function classifyToolCall(
   const record = asRecord(args);
   const absPath = absoluteToolPath(record, cwd);
   const displayPath = toolPath(record);
+  const shownPath = displayPath !== undefined ? relativeDisplayPath(displayPath, cwd) : undefined;
   const locations: ToolCallLocation[] =
     absPath !== undefined ? [{ path: absPath, ...(line !== undefined ? { line } : {}) }] : [];
   const facts = (kind: ToolKind, title: string): ToolCallFacts => ({ kind, title, locations });
+  /** Search cards name the directory searched, not just the query. */
+  const searched = (base: string): string =>
+    shownPath === undefined ? base : `${base} in ${shownPath}`;
+  /** Cards whose subject is the file (`fs: delete src/a.ts`), so no "in" prefix. */
+  const targeted = (base: string): string =>
+    shownPath === undefined ? base : `${base} ${shownPath}`;
 
   switch (name) {
-    case "bash":
+    case "bash": {
+      const command = asString(record["command"]);
+      return facts(
+        "execute",
+        command !== undefined ? firstLine(stripRedundantCd(command, cwd)) : name,
+      );
+    }
     case "powershell": {
       const command = asString(record["command"]);
-      return facts("execute", command !== undefined ? firstLine(command) : name);
+      return facts(
+        "execute",
+        command !== undefined ? firstLine(stripRedundantCd(command, cwd, true)) : name,
+      );
     }
     case "read":
-      return facts("read", displayPath !== undefined ? `Read ${displayPath}` : "Read file");
+      return facts("read", shownPath !== undefined ? `Read ${shownPath}` : "Read file");
     case "write":
-      return facts("edit", displayPath !== undefined ? `Write ${displayPath}` : "Write file");
+      return facts("edit", shownPath !== undefined ? `Write ${shownPath}` : "Write file");
     case "edit":
-      return facts("edit", displayPath !== undefined ? `Edit ${displayPath}` : "Edit file");
+      return facts("edit", shownPath !== undefined ? `Edit ${shownPath}` : "Edit file");
     case "grep": {
       const pattern = asString(record["pattern"]);
       return facts(
         "search",
-        pattern !== undefined ? `Search for '${firstLine(pattern, 50)}'` : "Search",
+        searched(pattern !== undefined ? `Search for '${firstLine(pattern, 50)}'` : "Search"),
       );
     }
     case "find": {
       const pattern = asString(record["pattern"]);
       return facts(
         "search",
-        pattern !== undefined ? `Find ${firstLine(pattern, 50)}` : "Find files",
+        searched(pattern !== undefined ? `Find ${firstLine(pattern, 50)}` : "Find files"),
       );
     }
     case "ls":
-      return facts("search", displayPath !== undefined ? `List ${displayPath}` : "List directory");
+      return facts("search", shownPath !== undefined ? `List ${shownPath}` : "List directory");
     case "ask": {
       // The question is the point of the card: a bare `ask` says nothing when collapsed.
       const question = asString(record["question"]);
@@ -141,17 +204,20 @@ export function classifyToolCall(
   const label = mcp !== undefined ? `${mcp.server}: ${mcp.tool}` : name;
   if (/(^|_)(grep|glob|find|search|ls|list)($|_)/.test(lowered)) {
     const query = asString(record["query"]) ?? asString(record["pattern"]);
-    return facts("search", query !== undefined ? `${label} '${firstLine(query, 50)}'` : label);
+    return facts(
+      "search",
+      searched(query !== undefined ? `${label} '${firstLine(query, 50)}'` : label),
+    );
   }
   if (/(fetch|web|http|browse|url)/.test(lowered)) {
     const url = asString(record["url"]) ?? asString(record["query"]);
     return facts("fetch", url !== undefined ? `${label} ${firstLine(url, 60)}` : label);
   }
-  if (/(delete|remove|rm)($|_)/.test(lowered)) return facts("delete", label);
-  if (/(move|rename|mv)($|_)/.test(lowered)) return facts("move", label);
+  if (/(delete|remove|rm)($|_)/.test(lowered)) return facts("delete", targeted(label));
+  if (/(move|rename|mv)($|_)/.test(lowered)) return facts("move", targeted(label));
   if (/(think|plan|todo|reason)/.test(lowered)) return facts("think", label);
   if (/(job|task|run|exec|shell|command)/.test(lowered)) return facts("execute", label);
-  return facts("other", label);
+  return facts("other", targeted(label));
 }
 
 /** Text content of a pi tool result (`{content:[{type:"text"}], details}`), joined. */

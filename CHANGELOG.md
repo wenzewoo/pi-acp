@@ -89,6 +89,22 @@ and not just a path. Only exact, unique, non-overlapping matches are replayed, a
 produce differently shows the path instead of a wrong diff. The prompt's `kind` also comes from
 the same classifier as the tool card, which stops approved `read` and MCP calls from being
 labelled as edits.
+- A shell card title drops a leading `cd <session cwd> &&` (or `cd .`, repeated steps too): pi's
+  shell tool already starts in that directory, so the step only pushed the real command out of
+  the title. PowerShell also drops the `;`-separated form. Only an exact match on the session
+  directory is removed, and only the title changes: `rawInput` keeps the command as run, so
+  `cd ..`, `cd $PWD` or a symlinked path still shows. The approval prompt shortens the command
+  the same way, while `rawInput` keeps it verbatim.
+- File cards follow the same rule: a path inside the session directory is shown relative to it
+  (`Edit src/acp/agent.ts`, not `Edit /Users/.../src/acp/agent.ts`), including `read`, `write` and
+  `ls`. Paths outside the session, and paths the model already wrote relative, are untouched; the
+  comparison is verbatim, so a case or symlink difference stays visible instead of being guessed.
+  `locations` and the diff's `path` keep the absolute path, which is what the client needs to
+  open the file, while the prompt title uses the same relative form as the card.
+- Search and third-party cards name their target too: `grep` and `find` append the directory they
+  search (`Search for 'needle' in src/acp`), and an MCP or extension tool that takes a path shows
+  it the same way (`fs: read src/a.ts`, `fs: remove dist`). A path outside the session stays
+  absolute, and a tool without a path argument keeps its bare label.
 
 ## [0.2.0]
 

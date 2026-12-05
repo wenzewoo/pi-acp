@@ -29,7 +29,14 @@ import {
   type ApprovalMode,
 } from "./approvals-config.ts";
 import { piMeta } from "./meta.ts";
-import { absoluteToolPath, classifyToolCall, diffStats, isFileMutationTool } from "./tool-facts.ts";
+import {
+  absoluteToolPath,
+  classifyToolCall,
+  diffStats,
+  isFileMutationTool,
+  relativeDisplayPath,
+  stripRedundantCd,
+} from "./tool-facts.ts";
 
 const ALLOW_ONCE = "allow-once";
 const ALLOW_ALWAYS = "allow-always";
@@ -58,13 +65,18 @@ const APPROVAL_OPTIONS: PermissionOption[] = [
   { optionId: REJECT, name: "Reject", kind: "reject_once" },
 ];
 
-function summarize(toolName: string, input: unknown): string {
+function summarize(toolName: string, input: unknown, cwd: string): string {
   const record =
     typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
   for (const key of ["command", "file_path", "path", "filePath"]) {
     const value = record[key];
     if (typeof value !== "string" || value.trim() === "") continue;
-    const firstLine = value.trim().split("\n")[0] ?? "";
+    // Shown the way the tool card shows it: a path or a command inside the session is short.
+    const shown =
+      key === "command"
+        ? stripRedundantCd(value.trim(), cwd, toolName === "powershell")
+        : relativeDisplayPath(value.trim(), cwd);
+    const firstLine = shown.split("\n")[0] ?? "";
     const text =
       firstLine.length > MAX_SUMMARY ? `${firstLine.slice(0, MAX_SUMMARY - 1)}…` : firstLine;
     return `${toolName}: ${text}`;
@@ -164,7 +176,7 @@ export function createApprovalExtension(deps: ApprovalDeps): InlineExtension {
             sessionId: deps.sessionId(),
             toolCall: {
               toolCallId: event.toolCallId,
-              title: summarize(event.toolName, event.input),
+              title: summarize(event.toolName, event.input, deps.cwd),
               // Was hardcoded to `edit` for every non-shell tool, which mislabelled
               // approved `read` and MCP calls; the projection already classifies them.
               kind: classifyToolCall(event.toolName, event.input, deps.cwd).kind,
