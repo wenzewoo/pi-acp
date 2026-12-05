@@ -82,6 +82,13 @@ tool call per step and the model's own output already carries the plan. Sessions
 old `acp.plan` entries, which are still skipped during replay.
 - An `ask` tool call is titled with the question (`Ask: Which database?`, first line, 60 chars)
 instead of the bare tool name, so the panel shows what is being asked without expanding the card.
+- `edit` and `write` approvals now carry the diff the call would apply, replayed from the tool
+input against the current file before anything runs, so the permission prompt shows the change
+and not just a path. Only exact, unique, non-overlapping matches are replayed, and previews over
+256 KiB or 3000 lines, and files that are not plain text, are dropped, so a change pi would
+produce differently shows the path instead of a wrong diff. The prompt's `kind` also comes from
+the same classifier as the tool card, which stops approved `read` and MCP calls from being
+labelled as edits.
 
 ## [0.2.0]
 

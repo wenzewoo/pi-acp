@@ -11,16 +11,25 @@
  * (or the legacy fallback) prompts; a deny rule blocks with its reason.
  */
 
-import type { AgentSideConnection, PermissionOption } from "@agentclientprotocol/sdk";
+import type {
+  AgentSideConnection,
+  PermissionOption,
+  ToolCallContent,
+  ToolCallLocation,
+} from "@agentclientprotocol/sdk";
 import type { InlineExtension } from "@earendil-works/pi-coding-agent";
+import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { errorMessage, logWarn } from "../log.ts";
+import { errorMessage, logDebug, logWarn } from "../log.ts";
+import { firstChangedLine, MAX_PREVIEW_BYTES, previewFileChange } from "./approval-preview.ts";
 import {
   evaluateApprovals,
   loadApprovalsConfig,
   type ApprovalDecision,
   type ApprovalMode,
 } from "./approvals-config.ts";
+import { piMeta } from "./meta.ts";
+import { absoluteToolPath, classifyToolCall, diffStats, isFileMutationTool } from "./tool-facts.ts";
 
 const ALLOW_ONCE = "allow-once";
 const ALLOW_ALWAYS = "allow-always";
@@ -42,6 +51,7 @@ export interface ApprovalDeps {
   onDiagnostic?: (message: string) => void;
 }
 
+/** The three choices README documents; clients render these as native buttons. */
 const APPROVAL_OPTIONS: PermissionOption[] = [
   { optionId: ALLOW_ONCE, name: "Allow once", kind: "allow_once" },
   { optionId: ALLOW_ALWAYS, name: "Always allow this session", kind: "allow_always" },
@@ -66,6 +76,60 @@ function denialReason(toolName: string, decision: ApprovalDecision): string {
   const rule = decision.rule !== undefined ? ` (approvals.json rule ${decision.rule})` : "";
   const detail = decision.reason !== undefined ? `: ${decision.reason}` : "";
   return `${toolName} is denied by policy${rule}${detail}`;
+}
+
+/**
+ * Content for the permission prompt: the diff `write`/`edit` would produce, so the
+ * user approves the change and not just the path. Nothing is executed here, and a
+ * change that cannot be replayed exactly falls back to the path alone.
+ */
+async function changePreview(
+  toolName: string,
+  input: unknown,
+  cwd: string,
+): Promise<{ content?: ToolCallContent[]; locations?: ToolCallLocation[] }> {
+  if (!isFileMutationTool(toolName)) return {};
+  const path = absoluteToolPath(input, cwd);
+  if (path === undefined) return {};
+  const oldText = await readTextOrNull(path);
+  // An unreadable file keeps the path only: guessing either side would lie.
+  if (oldText === undefined) return { locations: [{ path }] };
+  const preview = previewFileChange(toolName, input, oldText);
+  if (preview === undefined) return { locations: [{ path }] };
+  const line = preview.oldText === null ? 1 : firstChangedLine(preview.oldText, preview.newText);
+  return {
+    content: [
+      {
+        type: "diff",
+        path,
+        ...(preview.oldText !== null ? { oldText: preview.oldText } : {}),
+        newText: preview.newText,
+        _meta: piMeta({
+          fileChange: preview.oldText === null ? "add" : "update",
+          diffStats: diffStats(preview.oldText, preview.newText),
+        }),
+      },
+    ],
+    locations: [{ path, ...(line !== undefined ? { line } : {}) }],
+  };
+}
+
+/**
+ * `null` when the file does not exist yet, `undefined` when it cannot be previewed:
+ * unreadable, not a regular file, or too large to send in one request.
+ */
+async function readTextOrNull(path: string): Promise<string | null | undefined> {
+  try {
+    const info = await stat(path);
+    if (!info.isFile() || info.size > MAX_PREVIEW_BYTES) return undefined;
+    const text = await readFile(path, "utf8");
+    // A NUL byte means binary: a line diff of it means nothing.
+    return text.includes("\0") ? undefined : text;
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    logDebug(`approval preview cannot read ${path}: ${errorMessage(error)}`);
+    return undefined;
+  }
 }
 
 export function createApprovalExtension(deps: ApprovalDeps): InlineExtension {
@@ -95,15 +159,18 @@ export function createApprovalExtension(deps: ApprovalDeps): InlineExtension {
         if (deps.approved.has(event.toolName)) return;
         let response;
         try {
+          const preview = await changePreview(event.toolName, event.input, deps.cwd);
           response = await deps.conn.requestPermission({
             sessionId: deps.sessionId(),
             toolCall: {
               toolCallId: event.toolCallId,
               title: summarize(event.toolName, event.input),
-              kind:
-                event.toolName === "bash" || event.toolName === "powershell" ? "execute" : "edit",
+              // Was hardcoded to `edit` for every non-shell tool, which mislabelled
+              // approved `read` and MCP calls; the projection already classifies them.
+              kind: classifyToolCall(event.toolName, event.input, deps.cwd).kind,
               status: "pending",
               rawInput: event.input,
+              ...preview,
             },
             options: APPROVAL_OPTIONS,
           });

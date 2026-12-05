@@ -161,7 +161,8 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
   `terminal/kill`、`terminal/release`
 - 权限与 elicitation：`session/request_permission`、`elicitation/create`
   - 审批：默认在 `bash`/`write`/`edit`/`powershell` 执行前发 `session/request_permission`，
-    客户端渲染成原生允许/拒绝；`--no-approvals` 或 `PI_ACP_APPROVALS=0` 关闭
+    客户端渲染成原生允许/拒绝；`write`/`edit` 的询问带上该调用将要写入的 diff；
+    `--no-approvals` 或 `PI_ACP_APPROVALS=0` 关闭
   - `ask` 工具：模型可向用户提问，有选项走 elicitation 表单（客户端不支持则退到
     `request_permission`），无选项要求自由文本
 - 会话配置：模型、thinking、审批策略
@@ -193,7 +194,8 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 审批不依赖 Pi 内核：Pi 没有内置审批策略，`acp-approvals` 内联扩展在 `tool_call`
 阶段按策略决定放行、询问还是拒绝，询问时用 `session/request_permission` 让客户端
 弹原生按钮。选项为 "Allow once"、"Always allow this session"、"Reject"，后两者分别写入
-会话级 allowlist 和阻断调用。
+会话级 allowlist 和阻断调用。`edit`/`write` 的询问里附上该调用将要写入的 diff：在工具执行前
+用输入和当前文件预先推演算出，按钮还在屏幕上时就能看到改动；无法精确推演的改动只显示路径。
 
 ### 审批模式（config option `Approvals`）
 

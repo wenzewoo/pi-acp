@@ -173,8 +173,8 @@ Every option also has an environment variable:
   `terminal/kill`, `terminal/release`
 - Permissions and elicitation: `session/request_permission`, `elicitation/create`
   - Approvals: `bash`/`write`/`edit`/`powershell` ask through `session/request_permission`
-    before running, rendered as native allow/deny buttons; disable with `--no-approvals` or
-    `PI_ACP_APPROVALS=0`
+    before running, rendered as native allow/deny buttons; `write`/`edit` prompts carry the diff
+    the call would apply; disable with `--no-approvals` or `PI_ACP_APPROVALS=0`
   - `ask` tool: the model can question the user, with option forms when the client supports
     elicitation and `request_permission` otherwise
 - Session config options: model, thinking, approval policy
@@ -213,7 +213,9 @@ Pi has no built-in approval policy, so the adapter does not rely on the kernel: 
 `acp-approvals` inline extension decides allow, ask, or deny at `tool_call` time and uses
 `session/request_permission` for the native buttons. Choices are "Allow once", "Always allow
 this session", and "Reject"; the last two write to a session allowlist and to the blocked call
-respectively.
+respectively. An `edit` or `write` prompt carries the diff it would apply, replayed from the tool
+input against the current file before anything runs, so the change is reviewable while the
+buttons are still on screen; a change that cannot be replayed exactly shows the path only.
 
 ### Approval modes (config option `Approvals`)
 
