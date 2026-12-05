@@ -3,6 +3,7 @@
  */
 
 import { isAbsolute, resolve } from "node:path";
+import { isIconStyle, type IconStyle } from "./acp/turn-stats.ts";
 
 export interface Settings {
   /** pi agent dir (`~/.pi/agent`). */
@@ -19,6 +20,8 @@ export interface Settings {
   approvals: boolean;
   /** Register the `subagent` tool so the model can run tasks in subagents. */
   subagents: boolean;
+  /** Glyphs on the turn-stats line; undefined probes the local font list. */
+  turnStatsIcons: IconStyle | undefined;
   /** Custom session directory (pi `--session-dir`). */
   sessionDir: string | undefined;
 }
@@ -40,6 +43,8 @@ Options:
   --no-delegation           Never use client fs/terminal delegation (env PI_ACP_DELEGATION=0)
   --no-approvals            Run bash/write/edit without client approval (env PI_ACP_APPROVALS=0)
   --no-subagents            Do not register the subagent tool (env PI_ACP_SUBAGENTS=0)
+  --turn-stats-icons <s>    Glyphs on the turn-stats line: nerd | emoji
+                            (env PI_ACP_TURN_STATS_ICONS; default: probe local fonts)
 
 The server speaks ACP protocol version 1 over stdio. Diagnostics go to stderr;
 PI_ACP_DEBUG=1 enables verbose stderr logging.
@@ -60,6 +65,9 @@ export function resolveSettings(argv: readonly string[]): Settings {
   let delegation = envFlag("PI_ACP_DELEGATION") ?? true;
   let approvals = envFlag("PI_ACP_APPROVALS") ?? true;
   let subagents = envFlag("PI_ACP_SUBAGENTS") ?? true;
+  let turnStatsIcons: IconStyle | undefined;
+  const iconsEnv = process.env["PI_ACP_TURN_STATS_ICONS"];
+  if (iconsEnv !== undefined && isIconStyle(iconsEnv)) turnStatsIcons = iconsEnv;
 
   const take = (index: number, flag: string): string => {
     const value = argv[index + 1];
@@ -105,6 +113,12 @@ export function resolveSettings(argv: readonly string[]): Settings {
       case "--no-subagents":
         subagents = false;
         break;
+      case "--turn-stats-icons": {
+        const style = value();
+        if (!isIconStyle(style)) throw new SettingsError(`${flag} must be nerd or emoji`);
+        turnStatsIcons = style;
+        break;
+      }
       case "--terminal-login":
       case "--version":
       case "--help":
@@ -128,6 +142,7 @@ export function resolveSettings(argv: readonly string[]): Settings {
     delegation,
     approvals,
     subagents,
+    turnStatsIcons,
     sessionDir:
       sessionDir !== undefined
         ? isAbsolute(sessionDir)

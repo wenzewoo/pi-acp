@@ -135,6 +135,7 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 | `--trust-projects` | `PI_ACP_TRUST_PROJECTS=1` | 加载项目 `.pi/` 资源 |
 | `--no-delegation` | `PI_ACP_DELEGATION=0` | 不使用客户端的文件系统/终端能力 |
 | `--no-subagents` | `PI_ACP_SUBAGENTS=0` | 不注册 `subagent` 工具 |
+| `--turn-stats-icons <style>` | `PI_ACP_TURN_STATS_ICONS` | 轮次统计行的字形：`nerd` 或 `emoji`（默认探测本机字体） |
 
 `PI_ACP_DEBUG=1` 会把详细诊断写到 stderr。stdout 始终只用于 ACP 协议。
 
@@ -147,7 +148,8 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 - 完整的 prompt 生命周期、流式文本和思考、`session/cancel`
 - 轮次统计：每轮结束在 assistant 消息末尾追加一行斜体文本
   —— ` 6.6s ·  133 tok/s ·  769→42 187.6k Cached ·  19% ·   $0.0021`，依次是 Nerd Font 的
-  时钟、闪电、exchange、数据库、美元字形。被打断或撞上 token 上限的轮次会在末尾标明原因。
+  时钟、闪电、exchange、数据库、美元字形。这些字形需要 Nerd Font，所以适配器启动时会查本机字体列表，
+  没装就退回 emoji；`--turn-stats-icons nerd|emoji` 可以强制指定。被打断或撞上 token 上限的轮次会在末尾标明原因。
   速度只按 assistant 流式时长计算，工具执行时间不计入。同样的数字也放在 `_meta.pi` 里
   （`durationMs`、`generationMs`、`tokensPerSecond`、
   `tokens{input,output,cachedRead,cachedWrite,thought,total}`、`costUsd`、`stopReason`），
