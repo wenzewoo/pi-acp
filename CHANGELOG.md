@@ -5,15 +5,14 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
-- Turn stats: each settled turn appends its own `tool_call` card, so a later turn never overwrites
-  the numbers of an earlier one. The title carries what reads without expanding the card — duration,
-  output speed and context share, each behind a Nerd Font clock, bolt and database glyph — and the
-  body holds `Tokens 769→42 · Cache 122.6k` / `Cost $0.0021 · Context 123.4k/1M`. Speed is output
-  tokens over assistant streaming time only, so tool execution does not dilute it. The numbers also
-  ride in `_meta.pi`, and a settle-time `usage_update` refreshes the client's context/cost indicator
-  with the session's cumulative cost — the protocol defines that field as cumulative, while the
-  per-message `usage_update` used to carry one message's cost. Display-only: nothing is written to
-  the pi session file, the model never sees it, and `session/load` does not replay it
+- Turn stats: each settled turn ends with one italic line appended to the assistant message
+  — ` 6.6s ·  133 tok/s ·  769→42 187.6k Cached ·  19% ·   $0.0021` — behind Nerd Font clock, bolt,
+  exchange, database and dollar glyphs. Speed is output tokens over assistant streaming time only,
+  so tool execution does not dilute it. The numbers also ride in `_meta.pi`, and a settle-time
+  `usage_update` refreshes the client's context/cost indicator with the session's cumulative cost —
+  the protocol defines that field as cumulative, while the per-message `usage_update` used to carry
+  one message's cost. Display-only: nothing is written to the pi session file, the model never sees
+  it, and `session/load` does not replay it
 
 - Subagents: the model can call a new `subagent` tool to run tasks in child `AgentSession`s
   with their own context window, tool allowlist, model and appended system prompt. A call passes

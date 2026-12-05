@@ -66,12 +66,7 @@ import {
   type ApprovalMode,
 } from "./approvals-config.ts";
 import type { SystemPromptSpec } from "./system-prompt.ts";
-import {
-  formatTurnStatsText,
-  formatTurnStatsTitle,
-  turnStatsMeta,
-  type TurnStats,
-} from "./turn-stats.ts";
+import { formatTurnStatsLine, turnStatsMeta, type TurnStats } from "./turn-stats.ts";
 import { resolveAliasedCliModel } from "./model-aliases.ts";
 import {
   assistantStopReasonToAcp,
@@ -170,10 +165,8 @@ export class PiAcpSession {
   private readonly systemPrompt: SystemPromptSpec | undefined;
   /** Tools the user approved for the rest of this session. */
   private readonly approvedTools = new Set<string>();
-  /** Wall-clock start of the current turn, for the footer. */
+  /** Wall-clock start of the current turn, for the stats line. */
   private turnStartedAt: number | undefined;
-  /** Counter behind per-turn card ids; never reset, so ids stay unique. */
-  private turnStatsSeq = 0;
   /** Live subagent sessions, aborted when this session closes. */
   private readonly childSessions = new Set<AgentSession>();
   /** Truncated first-prompt title, kept until the model rewrites it. */
@@ -951,8 +944,7 @@ export class PiAcpSession {
     }
     const cancelled = this.cancelled;
     const stopReason = assistantStopReasonToAcp(this.projection.lastAssistant);
-    // Invisible by design: the client's own context/cost indicator is the only
-    // surface, refreshed in place. The turn numbers ride along in `_meta`.
+    // Display-only trailer: one message chunk keeps it out of the session file.
     this.emitTurnStats(cancelled ? "cancelled" : stopReason);
     this.emitUsage();
     this.turnStartedAt = undefined;
@@ -990,24 +982,18 @@ export class PiAcpSession {
   }
 
   /**
-   * Append the card for the turn that just settled. Each turn gets its own
-   * `toolCallId`, so the numbers stay with the reply they describe.
+   * Append the stats for the turn that just settled. Display-only: it rides a
+   * normal message chunk, so it never reaches the session file or the model.
    */
   private emitTurnStats(stopReason: StopReason): void {
     const stats = this.turnStats(stopReason);
     const context = this.session.getContextUsage() ?? undefined;
-    const text = formatTurnStatsText(stats, context);
-    this.turnStatsSeq += 1;
     this.emit({
-      sessionUpdate: "tool_call",
-      toolCallId: `pi-turn-stats-${this._sessionId}-${this.turnStatsSeq}`,
-      title: formatTurnStatsTitle(stats, context),
-      name: "turn_stats",
-      kind: "think",
-      status: "completed",
-      ...(text !== ""
-        ? { content: [{ type: "content" as const, content: { type: "text" as const, text } }] }
-        : {}),
+      sessionUpdate: "agent_message_chunk",
+      content: {
+        type: "text",
+        text: `\n\n*${formatTurnStatsLine(stats, context)}*`,
+      },
       _meta: piMeta(turnStatsMeta(stats)),
     });
   }

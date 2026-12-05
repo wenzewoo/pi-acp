@@ -1,9 +1,10 @@
 /**
- * Per-turn statistics carried on the settle-time `usage_update`.
+ * Per-turn statistics: elapsed time, model speed, token usage, cost and context.
  *
- * Display-only and structured: clients get the numbers in `_meta.pi`, the
- * visible surface stays the client's own context/cost indicator. Nothing here
- * is written to the pi session file or sent to the model.
+ * Rendered as one italic line appended to the assistant message when the turn
+ * settles, plus a structured copy in `_meta.pi` for clients that read it.
+ * Display-only: nothing is written to the pi session file and the model never
+ * sees it.
  */
 
 import type { StopReason, Usage } from "@agentclientprotocol/sdk";
@@ -25,6 +26,23 @@ export interface TurnStats {
   stopReason: StopReason;
 }
 
+/**
+ * Nerd Font glyphs (Font Awesome 4 set, bundled with every Nerd Font).
+ * Emoji fallback if the client font has no Nerd Font: `⏱ ⚡ 🔄 📊 💲`.
+ */
+const ICON_TIME = "\uf017"; // nf-fa-clock_o
+const ICON_SPEED = "\uf0e7"; // nf-fa-bolt
+const ICON_TOKENS = "\uf0ec"; // nf-fa-exchange
+const ICON_CONTEXT = "\uf1c0"; // nf-fa-database
+const ICON_COST = "\uf155"; // nf-fa-dollar
+
+const STOP_REASON_LABELS: Record<string, string> = {
+  max_tokens: "Max tokens",
+  max_turn_requests: "Max turn requests",
+  refusal: "Refusal",
+  cancelled: "Cancelled",
+};
+
 const trim = (value: number): string => {
   const rounded = Math.round(value * 10) / 10;
   return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(1);
@@ -44,18 +62,16 @@ function formatDuration(ms: number): string {
   return seconds === 0 ? `${minutes}m` : `${minutes}m${`${seconds}`.padStart(2, "0")}s`;
 }
 
+/** Output tokens per second, rounded to one decimal below 100 tok/s. */
+function formatSpeed(tokensPerSecond: number): string {
+  return `${tokensPerSecond >= 100 ? Math.round(tokensPerSecond) : trim(tokensPerSecond)} tok/s`;
+}
+
 function formatCost(usd: number): string {
   if (usd <= 0) return "$0";
   if (usd < 0.0001) return "<$0.0001";
   return `$${usd.toFixed(4)}`;
 }
-
-const STOP_REASON_LABELS: Record<string, string> = {
-  max_tokens: "Max tokens",
-  max_turn_requests: "Max turn requests",
-  refusal: "Refusal",
-  cancelled: "Cancelled",
-};
 
 function speedOf(stats: TurnStats): number | undefined {
   const usage = stats.usage;
@@ -64,64 +80,38 @@ function speedOf(stats: TurnStats): number | undefined {
     : undefined;
 }
 
-function formatSpeed(speed: number): string {
-  return `${speed >= 100 ? Math.round(speed) : trim(speed)} tok/s`;
-}
-
-/**
- * Nerd Font glyphs (Font Awesome 4 set, bundled with every Nerd Font).
- * Emoji fallback if the client font has no Nerd Font: `⏱ ⚡ 📊`.
- */
-const ICON_TIME = "\uf017"; // nf-fa-clock_o
-const ICON_SPEED = "\uf0e7"; // nf-fa-bolt
-const ICON_CONTEXT = "\uf1c0"; // nf-fa-database
-
-/** Card title: the numbers that must be readable without expanding the card. */
-export function formatTurnStatsTitle(
-  stats: TurnStats,
-  context: TurnContextUsage | undefined,
-): string {
-  const speed = speedOf(stats);
-  const percent =
-    context !== undefined && context.tokens !== null && context.contextWindow > 0
-      ? Math.round((context.tokens / context.contextWindow) * 100)
-      : undefined;
-  return [
-    `${ICON_TIME} ${formatDuration(stats.durationMs)}`,
-    ...(speed !== undefined ? [`${ICON_SPEED} ${formatSpeed(speed)}`] : []),
-    ...(percent !== undefined ? [`${ICON_CONTEXT} ${percent}%`] : []),
-    ...(stats.stopReason !== "end_turn"
-      ? [STOP_REASON_LABELS[stats.stopReason] ?? stats.stopReason]
-      : []),
-  ].join(" · ");
-}
-
-/** Card body: the detail behind the title, or an empty string when there is none. */
-export function formatTurnStatsText(
+/** The stats line: one italic-friendly string with every number of the turn. */
+export function formatTurnStatsLine(
   stats: TurnStats,
   context: TurnContextUsage | undefined,
 ): string {
   const usage = stats.usage;
-  const lines: string[] = [];
-  if (usage !== undefined) {
-    const cached = (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0);
-    const thought = usage.thoughtTokens ?? 0;
-    lines.push(
-      [
-        `Tokens ${formatTokens(usage.inputTokens)}→${formatTokens(usage.outputTokens)}`,
-        ...(cached > 0 ? [`Cache ${formatTokens(cached)}`] : []),
-        ...(thought > 0 ? [`Think ${formatTokens(thought)}`] : []),
-      ].join(" · "),
-    );
-  }
-  const tail = [
-    ...(stats.costUsd !== undefined ? [`Cost ${formatCost(stats.costUsd)}`] : []),
-    ...(context !== undefined && context.tokens !== null
-      ? [`Context ${formatTokens(context.tokens)}/${formatTokens(context.contextWindow)}`]
+  const speed = speedOf(stats);
+  const cached =
+    usage !== undefined ? (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0) : 0;
+  const thought = usage?.thoughtTokens ?? 0;
+  const percent =
+    context !== undefined && context.tokens !== null && context.contextWindow > 0
+      ? Math.round((context.tokens / context.contextWindow) * 100)
+      : undefined;
+  const tokens =
+    usage === undefined
+      ? undefined
+      : [
+          `${formatTokens(usage.inputTokens)}→${formatTokens(usage.outputTokens)}`,
+          ...(cached > 0 ? [`${formatTokens(cached)} Cached`] : []),
+          ...(thought > 0 ? [`${formatTokens(thought)} Think`] : []),
+        ].join(" ");
+  return [
+    `${ICON_TIME} ${formatDuration(stats.durationMs)}`,
+    ...(speed !== undefined ? [`${ICON_SPEED} ${formatSpeed(speed)}`] : []),
+    ...(tokens !== undefined ? [`${ICON_TOKENS} ${tokens}`] : []),
+    ...(percent !== undefined ? [`${ICON_CONTEXT} ${percent}%`] : []),
+    ...(stats.costUsd !== undefined ? [`${ICON_COST} ${formatCost(stats.costUsd)}`] : []),
+    ...(stats.stopReason !== "end_turn"
+      ? [STOP_REASON_LABELS[stats.stopReason] ?? stats.stopReason]
       : []),
-  ];
-  if (tail.length > 0) lines.push(tail.join(" · "));
-  return lines.join("\n");
+  ].join(" · ");
 }
 
 /** `_meta.pi` payload for the turn that just settled. */

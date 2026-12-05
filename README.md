@@ -155,16 +155,15 @@ Every option also has an environment variable:
 - Sessions: `session/new`, `session/load`, `session/resume`, `session/fork`, `session/list`,
   `session/delete`, `session/close`
 - Full prompt lifecycle, streamed text and thinking, `session/cancel`
-- Turn stats: each settled turn appends its own `tool_call` card, so the numbers stay with the
-  reply they describe. The title carries what reads without expanding the card — the duration,
-  output speed and context share, each behind a Nerd Font clock, bolt and database glyph — and the
-  collapsed body holds `Tokens 769→42 · Cache 122.6k` / `Cost $0.0021 · Context 123.4k/1M`. A
-  cancelled turn or one that hit the token cap names that reason in the title. Speed is output
-  tokens over assistant streaming time only, so tool calls do not dilute it. The same numbers also
-  ride in `_meta.pi` (`durationMs`, `generationMs`, `tokensPerSecond`,
-  `tokens{input,output,cachedRead,cachedWrite,thought,total}`, `costUsd`, `stopReason`), and a
-  settle-time `usage_update` refreshes the client's own context/cost indicator. None of it is
-  written to the session file or sent to the model, and `session/load` does not replay it
+- Turn stats: each settled turn ends with one plain text line appended to the assistant message
+  — ` 6.6s ·  133 tok/s ·  769→42 187.6k Cached ·  19% ·   $0.0021` — behind Nerd Font clock, bolt,
+  exchange, database and dollar glyphs, wrapped in italics. A cancelled turn or one that hit the
+  token cap names that reason at the end. Speed is output tokens over assistant streaming time only,
+  so tool calls do not dilute it. The same numbers also ride in `_meta.pi` (`durationMs`,
+  `generationMs`, `tokensPerSecond`, `tokens{input,output,cachedRead,cachedWrite,thought,total}`,
+  `costUsd`, `stopReason`), and a settle-time `usage_update` refreshes the client's own context/cost
+  indicator. None of it is written to the session file or sent to the model, and `session/load`
+  does not replay it
 - Tool calls: ACP kinds, titles, file locations, structured diffs, image results, execution output
 - Client filesystem delegation: `fs/read_text_file`, `fs/write_text_file`
 - Client terminal delegation: `terminal/create`, `terminal/output`, `terminal/wait_for_exit`,
