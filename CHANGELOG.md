@@ -5,6 +5,10 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+- Removed the `plan` tool and ACP `plan` session updates: the client-side checklist cost a
+tool call per step and the model's own output already carries the plan. Sessions keep their
+old `acp.plan` entries, which are still skipped during replay.
+
 ## [0.2.0]
 
 Standalone `pi-acp` command.
