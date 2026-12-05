@@ -21,17 +21,21 @@ Zed agent 面板里的会话：流式回复、编辑 diff、审批和 `ask` 表�
 curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
 ```
 
-安装脚本会校验 Node 与 Pi，把适配器克隆到 `$XDG_DATA_HOME/pi-acp`（默认
-`~/.local/share/pi-acp`），安装运行时依赖，并把 `pi-acp` 放到 `~/.local/bin`。它不会包装或
+安装脚本会校验 Node，把适配器克隆到 `$XDG_DATA_HOME/pi-acp`（默认
+`~/.local/share/pi-acp`），安装运行时依赖，并把 `pi-acp` 放到 `~/.local/bin`。找不到 Pi 时会
+调用官方安装脚本 `https://pi.dev/install.sh`（无需 TTY，它会按默认动作继续）；加 `--no-pi`
+可跳过这一步自己装。它不会包装或
 替换 `pi` 命令，也不会往 Pi 的 `extensions` 目录里放任何东西。
 
-`pi-acp` 需要 Node >= 22.19，并使用你已安装的 Pi。`--pi-package-dir`（或
-`PI_ACP_PI_PACKAGE_DIR`）可指定其他安装位置。
+`pi-acp` 需要 Node >= 22.19 和一个 Pi 安装。官方安装脚本装的 Pi
+（`~/.local/bin/pi` → `~/.pi/agent/install/releases/<version>/`）会被自动识别，项目
+`node_modules` 里的、或 `PATH` 上的也一样。`--pi-package-dir`（或 `PI_ACP_PI_PACKAGE_DIR`）
+可指定其他安装位置。
 
 > **暂时不走 npm。** 包元数据已就绪，但 `@wenzewoo/pi-acp` 尚未发布：稳定后会以
 > `npm install -g @wenzewoo/pi-acp` 作为主要安装方式。在那之前请使用上面的安装脚本。
 
-`install.sh --uninstall` 移除启动器，加上 `--purge` 同时删除代码目录。`--dir <path>` 可安装到
+`install.sh --uninstall` 移除启动器，加上 `--purge` 同时删除代码目录；它不会删除 Pi 本身。`--dir <path>` 可安装到
 其他目录，`--prefix <path>` 可把启动器移出 `~/.local/bin`，`--agent-dir <path>` 可指定其他 Pi
 配置目录。
 

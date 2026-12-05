@@ -183,9 +183,43 @@ export function packageDirFromExecutable(file: string): string | undefined {
   }
   const found = findPackageDirUpwardsFrom(dirname(target), PI_PACKAGE_NAME);
   if (found !== undefined) return found;
+  const managed =
+    managedInstallPackageDir(dirname(target)) ?? managedInstallPackageDir(dirname(file));
+  if (managed !== undefined) return managed;
   const text = readTextSafe(file);
   if (text === undefined) return undefined;
   return packageDirFromText(text, dirname(file));
+}
+
+/**
+ * The package inside Pi's own managed install.
+ *
+ * The installer at pi.dev puts the package in `<agent dir>/install/releases/<version>/`
+ * and leaves a shell launcher at `<agent dir>/bin/pi` that reads
+ * `<agent dir>/install/current-version`. That launcher names no package path, so
+ * walking up from the executable or reading its text cannot find Pi; the version
+ * file can.
+ */
+function managedInstallPackageDir(executableDir: string): string | undefined {
+  const installDir = join(dirname(executableDir), "install");
+  if (!isDirectory(installDir)) return undefined;
+  if (!existsSync(join(installDir, "current-version"))) return undefined;
+  let version: string;
+  try {
+    version = readFileSync(join(installDir, "current-version"), "utf8").trim();
+  } catch {
+    return undefined;
+  }
+  // The version names a directory; refuse anything that could leave `releases/`.
+  if (!/^[0-9A-Za-z._+-]+$/.test(version) || version === "." || version === "..") return undefined;
+  const candidate = join(
+    installDir,
+    "releases",
+    version,
+    "node_modules",
+    ...PI_PACKAGE_NAME.split("/"),
+  );
+  return isPiPackageDir(candidate) ? candidate : undefined;
 }
 
 /** Walk up from a directory looking for the Pi package. */

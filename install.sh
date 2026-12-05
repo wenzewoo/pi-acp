@@ -26,6 +26,8 @@ AGENT_DIR=${PI_AGENT_DIR:-}
 UNINSTALL=0
 PURGE=0
 DRY_RUN=0
+INSTALL_PI=${PI_ACP_INSTALL_PI:-1}
+PI_INSTALL_URL=${PI_INSTALL_URL:-https://pi.dev/install.sh}
 
 usage() {
   cat <<EOF
@@ -39,6 +41,8 @@ Options:
   --dir <path>            Install directory (default: $PLUGIN_DIR)
   --prefix <path>         Where the pi-acp launcher goes (default: ~/.local)
   --agent-dir <path>      Pi config dir the launcher should use
+  --with-pi               Install Pi with the official installer when it is missing (default)
+  --no-pi                 Never install Pi; only report that it is missing
   --uninstall             Remove the launcher (and the install dir with --purge)
   --purge                 With --uninstall, also remove the install directory
   --dry-run               Print what would happen and exit
@@ -46,6 +50,11 @@ Options:
 
 The install directory defaults to \$XDG_DATA_HOME/pi-acp (or ~/.local/share/pi-acp).
 It is a standalone tool, not a Pi extension: nothing is added to Pi's extensions.
+
+Pi itself is a peer dependency the launcher loads. When no Pi installation is
+found, this script runs the official installer from $PI_INSTALL_URL unless
+--no-pi is given. Pi is installed for the current user and is not removed by
+--uninstall.
 EOF
 }
 
@@ -73,6 +82,53 @@ check_node() {
 
 check_git() {
   command -v git >/dev/null 2>&1 || die "git is required"
+}
+
+pi_present() {
+  command -v pi >/dev/null 2>&1 && return 0
+  [ -x "${AGENT_DIR:-$HOME/.pi/agent}/bin/pi" ] && return 0
+  return 1
+}
+
+pi_version() {
+  command -v pi >/dev/null 2>&1 && pi --version 2>/dev/null | head -n 1
+}
+
+install_pi() {
+  if [ "$DRY_RUN" -eq 1 ]; then
+    say "would run: curl -fsSL $PI_INSTALL_URL | sh"
+    return 0
+  fi
+  command -v curl >/dev/null 2>&1 || {
+    warn "curl is required to install Pi; install it manually: $PI_INSTALL_URL"
+    return 1
+  }
+  say "Installing Pi from $PI_INSTALL_URL"
+  # The Pi installer needs no TTY: without one it continues with its defaults.
+  if ! curl -fsSL "$PI_INSTALL_URL" | sh; then
+    warn "Pi installation failed; install it manually: $PI_INSTALL_URL"
+    return 1
+  fi
+}
+
+ensure_pi() {
+  if pi_present; then
+    say "Found Pi $(pi_version || echo '(version unknown)')"
+    return 0
+  fi
+  if [ "$INSTALL_PI" -eq 0 ]; then
+    warn "Pi is not installed. pi-acp needs it at runtime: $PI_INSTALL_URL"
+    return 0
+  fi
+  install_pi || return 0
+  if [ "$DRY_RUN" -eq 1 ]; then
+    return 0
+  fi
+  if pi_present; then
+    say "Installed Pi $(pi_version || echo '')"
+  else
+    warn "Pi was installed but is not on PATH yet; open a new shell or add its bin directory to PATH"
+  fi
 }
 
 installed_version() {
@@ -211,6 +267,14 @@ while [ $# -gt 0 ]; do
       AGENT_DIR=$2
       shift 2
       ;;
+    --with-pi)
+      INSTALL_PI=1
+      shift
+      ;;
+    --no-pi)
+      INSTALL_PI=0
+      shift
+      ;;
     --uninstall)
       UNINSTALL=1
       shift
@@ -250,6 +314,8 @@ fi
 
 version=$(installed_version)
 say "Installed ${PACKAGE_NAME} ${version:-unknown} at $PLUGIN_DIR"
+
+ensure_pi
 
 write_launcher
 path_note

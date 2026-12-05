@@ -20,6 +20,15 @@ updates, so keep the version headings in the `## [x.y.z]` form.
   the parent's approval policy and workspace boundary, writes its transcript to its own session
   file with an `acp.subagent` marker, and never widens the parent's "always allow" set. Turn it
   off with `--no-subagents` / `PI_ACP_SUBAGENTS=0`
+- `install.sh` now installs Pi when it finds none: it runs the official installer from
+  `https://pi.dev/install.sh`, which continues with its defaults when there is no TTY, then reports
+  the version it found. `--no-pi` (or `PI_ACP_INSTALL_PI=0`) skips that step, and `--uninstall`
+  never removes Pi.
+- Pi installed by the official installer is detected without `--pi-package-dir`. That install keeps
+  the package under `<agent dir>/install/releases/<version>/node_modules` with a shell launcher in
+  `<agent dir>/bin`, so neither walking up from the executable nor reading its text finds Pi; the
+  resolver now reads `<agent dir>/install/current-version` and checks the release it names, refusing
+  any version that is not a plain directory name.
 - Session titles are summarized instead of only truncated: the first prompt still names the
   session immediately as a placeholder, and once the first turn settles one small completion on the
   session's own model (8s timeout, 24 output tokens) rewrites it into a 3-6 word title. A slash
