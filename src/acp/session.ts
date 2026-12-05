@@ -66,6 +66,12 @@ import {
   type ApprovalMode,
 } from "./approvals-config.ts";
 import type { SystemPromptSpec } from "./system-prompt.ts";
+import {
+  formatTurnStatsText,
+  formatTurnStatsTitle,
+  turnStatsMeta,
+  type TurnStats,
+} from "./turn-stats.ts";
 import { resolveAliasedCliModel } from "./model-aliases.ts";
 import {
   assistantStopReasonToAcp,
@@ -164,6 +170,10 @@ export class PiAcpSession {
   private readonly systemPrompt: SystemPromptSpec | undefined;
   /** Tools the user approved for the rest of this session. */
   private readonly approvedTools = new Set<string>();
+  /** Wall-clock start of the current turn, for the footer. */
+  private turnStartedAt: number | undefined;
+  /** Counter behind per-turn card ids; never reset, so ids stay unique. */
+  private turnStatsSeq = 0;
   /** Live subagent sessions, aborted when this session closes. */
   private readonly childSessions = new Set<AgentSession>();
   /** Truncated first-prompt title, kept until the model rewrites it. */
@@ -887,6 +897,7 @@ export class PiAcpSession {
     return new Promise<StopReason>((resolve, reject) => {
       const inflight: Inflight = { resolve, reject };
       this.inflight = inflight;
+      this.turnStartedAt = Date.now();
       let accepted = false;
       const run = this.session.prompt(text, {
         images: images !== undefined && images.length > 0 ? images : undefined,
@@ -940,6 +951,11 @@ export class PiAcpSession {
     }
     const cancelled = this.cancelled;
     const stopReason = assistantStopReasonToAcp(this.projection.lastAssistant);
+    // Invisible by design: the client's own context/cost indicator is the only
+    // surface, refreshed in place. The turn numbers ride along in `_meta`.
+    this.emitTurnStats(cancelled ? "cancelled" : stopReason);
+    this.emitUsage();
+    this.turnStartedAt = undefined;
     inflight.settlement = this.flush()
       .then(
         () => {
@@ -959,6 +975,59 @@ export class PiAcpSession {
       .finally(() => {
         if (this.inflight === inflight) this.inflight = undefined;
       });
+  }
+
+  /** Duration, tokens, cost and context of the turn that just finished. */
+  private turnStats(stopReason: StopReason): TurnStats {
+    const startedAt = this.turnStartedAt;
+    return {
+      durationMs: startedAt !== undefined ? Date.now() - startedAt : 0,
+      generationMs: this.projection.promptGenerationMs(),
+      usage: this.projection.promptUsage(),
+      costUsd: this.projection.promptCost(),
+      stopReason,
+    };
+  }
+
+  /**
+   * Append the card for the turn that just settled. Each turn gets its own
+   * `toolCallId`, so the numbers stay with the reply they describe.
+   */
+  private emitTurnStats(stopReason: StopReason): void {
+    const stats = this.turnStats(stopReason);
+    const context = this.session.getContextUsage() ?? undefined;
+    const text = formatTurnStatsText(stats, context);
+    this.turnStatsSeq += 1;
+    this.emit({
+      sessionUpdate: "tool_call",
+      toolCallId: `pi-turn-stats-${this._sessionId}-${this.turnStatsSeq}`,
+      title: formatTurnStatsTitle(stats, context),
+      name: "turn_stats",
+      kind: "think",
+      status: "completed",
+      ...(text !== ""
+        ? { content: [{ type: "content" as const, content: { type: "text" as const, text } }] }
+        : {}),
+      _meta: piMeta(turnStatsMeta(stats)),
+    });
+  }
+
+  /**
+   * Keep the client's usage indicator current: context now, cumulative session
+   * cost, and this turn's numbers in `_meta`.
+   */
+  private emitUsage(): void {
+    const context = this.session.getContextUsage();
+    const used = context?.tokens;
+    const size = context?.contextWindow;
+    if (used === undefined || used === null || size === undefined || size <= 0) return;
+    const cost = this.session.getSessionStats().cost;
+    this.emit({
+      sessionUpdate: "usage_update",
+      used,
+      size,
+      ...(cost > 0 ? { cost: { amount: cost, currency: "USD" } } : {}),
+    });
   }
 
   async cancel(): Promise<void> {

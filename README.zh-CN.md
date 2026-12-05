@@ -145,6 +145,14 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 - 会话：`session/new`、`session/load`、`session/resume`、`session/fork`、
   `session/list`、`session/delete`、`session/close`
 - 完整的 prompt 生命周期、流式文本和思考、`session/cancel`
+- 轮次统计：每轮结束追加一张 `tool_call` 卡片，数字跟着它描述的那条回复走。标题装的是不展开也能
+  看到的内容 —— 耗时、输出速度、上下文占比，各自前面是一个 Nerd Font 时钟、闪电、数据库字形；
+  折叠起来的正文装明细：`Tokens 769→42 · Cache 122.6k` / `Cost $0.0021 · Context 123.4k/1M`。
+  被打断或撞上 token 上限的轮次会在标题里标明原因。速度只按 assistant 流式时长计算，工具执行时间
+  不计入。同样的数字也放在 `_meta.pi` 里（`durationMs`、`generationMs`、`tokensPerSecond`、
+  `tokens{input,output,cachedRead,cachedWrite,thought,total}`、`costUsd`、`stopReason`），
+  并在每轮结束时用 `usage_update` 刷新客户端自己的上下文/花费指示器。以上都不写入会话文件、
+  不发给模型，`session/load` 也不会重放
 - 工具调用：ACP 类型、标题、文件 location、结构化 diff、图片结果、执行输出
 - 客户端文件系统委托：`fs/read_text_file`、`fs/write_text_file`
 - 客户端终端委托：`terminal/create`、`terminal/output`、`terminal/wait_for_exit`、

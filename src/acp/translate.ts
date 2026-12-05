@@ -95,6 +95,11 @@ interface UsageTotals {
 
 interface PromptWindow {
   usage: UsageTotals;
+  /** Catalog or provider-reported cost accumulated over the prompt, in USD. */
+  cost: number;
+  /** Assistant streaming time, excluding tool execution and waiting. */
+  generationMs: number;
+  generationStartedAt: number | undefined;
   sawUsage: boolean;
   lastAssistant: AssistantMessage | undefined;
   /** Assistant error captured for the prompt; cleared by a later successful message. */
@@ -107,6 +112,9 @@ interface PromptWindow {
 function emptyWindow(): PromptWindow {
   return {
     usage: { input: 0, output: 0, cachedRead: 0, cachedWrite: 0, thought: 0 },
+    cost: 0,
+    generationMs: 0,
+    generationStartedAt: undefined,
     sawUsage: false,
     lastAssistant: undefined,
     error: undefined,
@@ -202,6 +210,16 @@ export class SessionProjection {
     return [...this.window.fileChanges.values()];
   }
 
+  /** Cost of the current prompt, or undefined when no message reported one. */
+  promptCost(): number | undefined {
+    return this.window.cost > 0 ? this.window.cost : undefined;
+  }
+
+  /** Streaming time of the current prompt, excluding tool execution. */
+  promptGenerationMs(): number {
+    return this.window.generationMs;
+  }
+
   promptUsage(): Usage | undefined {
     if (!this.window.sawUsage) return undefined;
     const { input, output, cachedRead, cachedWrite, thought } = this.window.usage;
@@ -235,6 +253,7 @@ export class SessionProjection {
           this.messageSeq += 1;
           this.currentMessageId = this.notedAssistantId;
           this.notedAssistantId = undefined;
+          this.window.generationStartedAt = Date.now();
         }
         return [];
       case "message_update":
@@ -445,6 +464,11 @@ export class SessionProjection {
     }
     if (record.role !== "assistant") return [];
     const assistant = message as AssistantMessage;
+    const generationStartedAt = this.window.generationStartedAt;
+    if (generationStartedAt !== undefined) {
+      this.window.generationMs += Date.now() - generationStartedAt;
+      this.window.generationStartedAt = undefined;
+    }
     this.window.lastAssistant = assistant;
     if (assistant.stopReason === "error") {
       const text = typeof assistant.errorMessage === "string" ? assistant.errorMessage.trim() : "";
@@ -461,6 +485,7 @@ export class SessionProjection {
       const cachedRead = num(usage.cacheRead);
       const cachedWrite = num(usage.cacheWrite);
       const thought = num(usage.reasoning);
+      this.window.cost += num(usage.cost?.total);
       if (input + output + cachedRead + cachedWrite > 0) {
         this.window.usage.input += input;
         this.window.usage.output += output;
@@ -470,12 +495,10 @@ export class SessionProjection {
         this.window.sawUsage = true;
         const used = input + cachedRead + cachedWrite + output;
         if (this.contextWindow !== undefined && used > 0) {
-          const total = num(usage.cost?.total);
           updates.push({
             sessionUpdate: "usage_update",
             used,
             size: this.contextWindow,
-            ...(total > 0 ? { cost: { amount: total, currency: "USD" } } : {}),
           });
         }
       }
