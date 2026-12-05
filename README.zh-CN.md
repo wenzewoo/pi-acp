@@ -35,9 +35,50 @@ curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | s
 > **暂时不走 npm。** 包元数据已就绪，但 `@wenzewoo/pi-acp` 尚未发布：稳定后会以
 > `npm install -g @wenzewoo/pi-acp` 作为主要安装方式。在那之前请使用上面的安装脚本。
 
-`install.sh --uninstall` 移除启动器，加上 `--purge` 同时删除代码目录；它不会删除 Pi 本身。`--dir <path>` 可安装到
-其他目录，`--prefix <path>` 可把启动器移出 `~/.local/bin`，`--agent-dir <path>` 可指定其他 Pi
-配置目录。
+`install.sh --uninstall` 移除启动器，加上 `--purge` 同时删除代码目录；它不会删除 Pi 本身。
+`--dir <path>` 可安装到其他目录，`--prefix <path>` 可把启动器移出 `~/.local/bin`，
+`--agent-dir <path>` 可指定其他 Pi 配置目录。
+
+安装脚本还会**询问**是否帮你注册 agent：找到 Zed 的 `settings.json`
+（`~/.config/zed/settings.json`，或 `--zed-settings <path>` 指定）时先问一句，同意后才写入指向
+启动器的 `Pi Agent` 条目；注释、格式和行尾逗号原样保留，写入前先做带时间戳的备份。默认答案是
+否，没有终端时干脆不问。已存在 `Pi Agent` 条目则不动，重复执行安全。`--configure-zed` 预先回答
+"是"，`--no-configure` 跳过询问，其他 ACP 客户端则打印配置片段。
+
+### Windows
+
+`install.sh` 是面向 **macOS 与 Linux** 的 POSIX shell 脚本；在 Windows 上（含 Git Bash、MSYS、
+Cygwin）会打印手动步骤后退出。任何平台都可以用 `./install.sh --windows-steps` 查看这份说明。
+Windows 上请用 PowerShell：
+
+```powershell
+winget install OpenJS.NodeJS.LTS                                  # Node >= 22.19
+npm install -g @earendil-works/pi-coding-agent@^1                  # Pi（pi.dev 的安装脚本是 POSIX）
+git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\pi-acp"
+cd "$env:USERPROFILE\pi-acp"
+npm install
+npm run build
+```
+
+然后在 `%USERPROFILE%\.config\zed\settings.json` 中注册。`pi-acp` 启动器是 shell 脚本，所以让
+Zed 直接用 `node` 跑构建产物：
+
+```json
+{
+  "agent_servers": {
+    "Pi Agent": {
+      "type": "custom",
+      "command": "node",
+      "args": ["C:\\Users\\<you>\\pi-acp\\dist\\bin.js"],
+      "env": {}
+    }
+  }
+}
+```
+
+登录一次：`node "$env:USERPROFILE\pi-acp\dist\bin.js" --terminal-login`。更新即 `git pull` 后
+重跑 `npm install` 和 `npm run build`；卸载则是删掉检出目录与 `Pi Agent` 条目。若用 WSL，改在
+WSL 内运行本脚本，并把 Zed 的 `command` 设为 `wsl`、args 设为 `["-e", "pi-acp"]`。
 
 ## 快速开始
 

@@ -44,6 +44,50 @@ removes Pi itself.
 `--dir <path>` installs somewhere else, `--prefix <path>` moves the launcher out of
 `~/.local/bin`, and `--agent-dir <path>` points it at a different Pi config directory.
 
+The installer also offers to register the agent for you: when it finds Zed's `settings.json`
+(`~/.config/zed/settings.json`, or `--zed-settings <path>`) it asks first, then adds a `Pi Agent`
+entry pointing at the launcher, keeping your comments, formatting and trailing commas intact and
+writing a timestamped backup. The answer defaults to no, and with no terminal it asks nothing at
+all. An existing `Pi Agent` entry is left untouched, so re-running is safe. `--configure-zed`
+answers yes in advance, `--no-configure` skips the question, and other ACP clients get the snippet
+printed instead.
+
+### Windows
+
+`install.sh` is a POSIX shell script for **macOS and Linux**; it exits with instructions on Windows
+(Git Bash, MSYS and Cygwin included). `./install.sh --windows-steps` prints the same page anywhere.
+On Windows, in PowerShell:
+
+```powershell
+winget install OpenJS.NodeJS.LTS                                  # Node >= 22.19
+npm install -g @earendil-works/pi-coding-agent@^1                  # Pi (pi.dev's installer is POSIX)
+git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\pi-acp"
+cd "$env:USERPROFILE\pi-acp"
+npm install
+npm run build
+```
+
+Then register it in `%USERPROFILE%\.config\zed\settings.json`. The `pi-acp` launcher is a shell
+script, so point Zed at `node` running the built entry point:
+
+```json
+{
+  "agent_servers": {
+    "Pi Agent": {
+      "type": "custom",
+      "command": "node",
+      "args": ["C:\\Users\\<you>\\pi-acp\\dist\\bin.js"],
+      "env": {}
+    }
+  }
+}
+```
+
+Sign in once with `node "$env:USERPROFILE\pi-acp\dist\bin.js" --terminal-login`. Updating is
+`git pull` followed by `npm install` and `npm run build`; removing is deleting the checkout and the
+`Pi Agent` entry. Under WSL, run this installer inside WSL instead and set Zed's `command` to `wsl`
+with args `["-e", "pi-acp"]`.
+
 ## Quick start
 
 ```bash
@@ -52,7 +96,8 @@ pi                        # run /login once, or:
 pi-acp --terminal-login   # run the Pi login flow from the terminal
 ```
 
-Then register the agent in your ACP client. For Zed (`settings.json`):
+The installer already registers the agent with Zed. For another client, or to set it up by hand
+(Zed `settings.json`):
 
 ```json
 {

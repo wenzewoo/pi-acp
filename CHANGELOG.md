@@ -20,6 +20,17 @@ updates, so keep the version headings in the `## [x.y.z]` form.
   the parent's approval policy and workspace boundary, writes its transcript to its own session
   file with an `acp.subagent` marker, and never widens the parent's "always allow" set. Turn it
   off with `--no-subagents` / `PI_ACP_SUBAGENTS=0`
+- `install.sh` offers to register the agent with Zed, and asks first: the question appears only
+  when `settings.json` exists and has no `Pi Agent` entry, the answer defaults to no, and without a
+  terminal it asks nothing. On yes it adds the entry pointing at the absolute launcher path, editing
+  the JSONC text so comments, formatting and trailing commas survive, validating the result and
+  restoring a timestamped backup on failure. An existing entry is left alone, so re-running is a
+  no-op; `--configure-zed` answers yes in advance, `--no-configure` skips the question, and
+  `--zed-settings <path>` targets another file.
+- `install.sh` is explicitly macOS/Linux only. On Windows (Git Bash, MSYS, Cygwin included) it
+  prints the manual PowerShell steps and exits 1; `--windows-steps` prints the same page on any
+  platform. The steps install Pi with npm, build the checkout, and point Zed at `node` running
+  `dist/bin.js`, because the `pi-acp` launcher is a shell script.
 - `install.sh` now installs Pi when it finds none: it runs the official installer from
   `https://pi.dev/install.sh`, which continues with its defaults when there is no TTY, then reports
   the version it found. `--no-pi` (or `PI_ACP_INSTALL_PI=0`) skips that step, and `--uninstall`
