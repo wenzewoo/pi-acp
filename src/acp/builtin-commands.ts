@@ -211,12 +211,12 @@ export async function runBuiltinCommand(
         return { text: `**⚠ Export failed** — ${errorMessage(error)}` };
       }
     }
-    case "bash": {
-      if (args.length === 0) return { text: "**Usage:** `/bash <command>`" };
+    case "command": {
+      if (args.length === 0) return { text: "**Usage:** `/command <command>`" };
       const denial = session.shellDenial(args);
       if (denial !== undefined) return { text: `**⚠ Blocked** — ${denial}` };
       const started = Date.now();
-      const toolCallId = `user-bash-${Date.now().toString(36)}`;
+      const toolCallId = `user-command-${Date.now().toString(36)}`;
       session.emit({
         sessionUpdate: "tool_call",
         toolCallId,

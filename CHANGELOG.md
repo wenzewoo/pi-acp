@@ -6,7 +6,7 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 ## [Unreleased]
 
 - Shrunk the advertised slash command surface to the commands the adapter implements itself plus
-  the user's own commands: `/status`, `/compact`, `/session`, `/export`, `/bash`, the user's
+  the user's own commands: `/status`, `/compact`, `/session`, `/export`, `/command`, the user's
   prompt templates, and one command per skill. `/model`, `/thinking`, `/autocompact`, `/name`,
   `/rename`, `/tools`, `/skills`, `/steering`, `/follow-up`, `/queue` and `/reload` are no longer
   advertised (clients drive model and thinking through config options) and `/changelog` is gone
@@ -23,8 +23,9 @@ updates, so keep the version headings in the `## [x.y.z]` form.
   just not advertised
 - Built-in command output renders as compact markdown tables instead of plain lines: `/session`
   splits tokens into input/output/cache rows, `/compact` reports tokens before/after and the
-  reduction above its summary, `/export` reports file, size and message count, and `/bash` reports
+  reduction above its summary, `/export` reports file, size and message count, and `/command` reports
   exit status, duration and output size
+- Renamed the `/bash` slash command to `/command` so it no longer collides with the `bash` tool name
 - Removed the `plan` tool and ACP `plan` session updates: the client-side checklist cost a
 tool call per step and the model's own output already carries the plan. Sessions keep their
 old `acp.plan` entries, which are still skipped during replay.

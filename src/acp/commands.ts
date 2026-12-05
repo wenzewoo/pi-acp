@@ -28,7 +28,7 @@ export const BUILTIN_COMMANDS: BuiltinCommand[] = [
   { name: "session", description: "Show session statistics (messages, tokens, cost, file)" },
   { name: "export", description: "Export the session to HTML", input: { hint: "[output path]" } },
   {
-    name: "bash",
+    name: "command",
     description: "Run a shell command in the session cwd (output added to context)",
     input: { hint: "<command>" },
   },

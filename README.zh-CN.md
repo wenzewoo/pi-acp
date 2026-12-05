@@ -112,7 +112,7 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 - 会话标题：首条用户消息自动命名（截断 60 字符）并发 `session_info_update`，同时写入
   Pi 会话名；`session/load` 会重放标题
 - 标准 ACP `systemPrompt`（`append` / `override`），同时兼容旧的 `_meta.systemPrompt`
-- Slash commands：适配器自己的命令 —— `/status`、`/compact`、`/session`、`/export`、`/bash`
+- Slash commands：适配器自己的命令 —— `/status`、`/compact`、`/session`、`/export`、`/command`
   —— 加上你自己写的 Prompt 模板（`<agent dir>/prompts/*.md`、`<project>/.pi/prompts/*.md`）以及
   每个技能一条扁平命令 `/skills:<name> [instructions]`，命令面板本身就是技能菜单。扩展注入的
   命令、包自带的资源、Pi 其他原生命令仍由 Pi 处理、不再发布（直接输入 `/skill:<name>` 依然

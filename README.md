@@ -119,7 +119,7 @@ Every option also has an environment variable:
   emitted as `session_info_update` and stored as the Pi session name; `session/load` replays it
 - Standard ACP `systemPrompt` (`append` / `override`) plus the legacy `_meta.systemPrompt`
 - Slash commands: the adapter's own commands — `/status`, `/compact`, `/session`, `/export`,
-  `/bash` — plus your own prompt templates (`<agent dir>/prompts/*.md`,
+  `/command` — plus your own prompt templates (`<agent dir>/prompts/*.md`,
   `<project>/.pi/prompts/*.md`) and one flat command per skill, `/skills:<name> [instructions]`,
   so the command list itself is the skill menu. Commands injected by extensions, resources shipped
   by packages, and pi's other native commands stay with Pi and are not advertised (typing
