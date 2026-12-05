@@ -1,10 +1,12 @@
 /**
- * Slash command surface: adapter built-ins + pi prompt templates + skills +
- * extension commands, published as ACP `available_commands_update`.
+ * Slash command surface published as ACP `available_commands_update`: the adapter's
+ * own commands, the prompt templates the user wrote, and one command per skill.
+ * pi's native slash commands, commands registered by extensions and templates
+ * shipped by packages stay with pi and are not advertised.
  */
 
 import type { AvailableCommand } from "@agentclientprotocol/sdk";
-import type { AgentSession } from "@earendil-works/pi-coding-agent";
+import type { PromptTemplate, Skill } from "@earendil-works/pi-coding-agent";
 
 export interface BuiltinCommand extends AvailableCommand {
   name: string;
@@ -12,66 +14,34 @@ export interface BuiltinCommand extends AvailableCommand {
 }
 
 /**
- * `_meta.commandAction`: a display hint (Codex convention) telling clients that a
- * command mutates session state rather than starting a turn, so they can render
- * it as a state control and refresh config options afterwards.
+ * Commands advertised over ACP. Only what the adapter implements itself is
+ * listed: model and thinking are ACP config options, session titles are
+ * derived from the first prompt, and steering/queues live on pi's own surfaces.
  */
-function stateCommand(configId: string): { _meta: Record<string, unknown> } {
-  return { _meta: { commandAction: { kind: "setConfigOption", configId, presentation: "state" } } };
-}
-
 export const BUILTIN_COMMANDS: BuiltinCommand[] = [
   { name: "status", description: "Show adapter, model, and session status" },
-  {
-    name: "model",
-    description: "List models or switch model",
-    input: { hint: "[provider/model] — blank lists" },
-    ...stateCommand("model"),
-  },
-  {
-    name: "thinking",
-    description: "Show or set the thinking level",
-    input: { hint: "off|minimal|low|medium|high|xhigh|max" },
-    ...stateCommand("thinking"),
-  },
   {
     name: "compact",
     description: "Compact the conversation context",
     input: { hint: "[custom instructions]" },
   },
-  {
-    name: "autocompact",
-    description: "Toggle automatic compaction",
-    input: { hint: "on|off|toggle" },
-  },
-  { name: "name", description: "Set the session display name", input: { hint: "<name>" } },
-  { name: "rename", description: "Rename the current session", input: { hint: "<name>" } },
   { name: "session", description: "Show session statistics (messages, tokens, cost, file)" },
   { name: "export", description: "Export the session to HTML", input: { hint: "[output path]" } },
-  { name: "tools", description: "List or set active tools", input: { hint: "[tool names…]" } },
-  { name: "skills", description: "List available skills" },
-  {
-    name: "steering",
-    description: "Show or set steering delivery mode",
-    input: { hint: "all|one-at-a-time" },
-  },
-  {
-    name: "follow-up",
-    description: "Show or set follow-up delivery mode",
-    input: { hint: "all|one-at-a-time" },
-  },
-  { name: "queue", description: "Show or clear queued messages", input: { hint: "[clear]" } },
   {
     name: "bash",
     description: "Run a shell command in the session cwd (output added to context)",
     input: { hint: "<command>" },
   },
-  { name: "reload", description: "Reload extensions, skills, prompts, and context files" },
-  { name: "changelog", description: "Show the installed pi changelog" },
 ];
 
+/** Prefix for one advertised command per skill: `/skills:<name> [instructions]`. */
+export const SKILL_COMMAND_PREFIX = "skills:";
+
 export function isBuiltinCommand(name: string): boolean {
-  return BUILTIN_COMMANDS.some((command) => command.name === name);
+  return (
+    BUILTIN_COMMANDS.some((command) => command.name === name) ||
+    name.startsWith(SKILL_COMMAND_PREFIX)
+  );
 }
 
 /**
@@ -98,13 +68,18 @@ export function parseSlashCommand(text: string): ParsedSlashCommand | undefined 
   return { name: match[1], args: (match[2] ?? "").trim() };
 }
 
-export interface CommandSurfaceOptions {
-  enableSkillCommands: boolean;
-}
-
+/**
+ * Adapter commands, the prompt templates the user wrote, and one flat command per
+ * skill. Skills are advertised individually (`/skills:<name>`) rather than behind a
+ * `skills` command or a picker: most ACP clients render no second level, so the
+ * command list is the menu.
+ *
+ * Extension-registered commands and prompt templates that a package ships are left
+ * out: those belong to plugins, not to the user's own command set.
+ */
 export function availableCommandsFor(
-  session: AgentSession,
-  options: CommandSurfaceOptions,
+  skills: readonly Skill[],
+  prompts: readonly PromptTemplate[],
 ): AvailableCommand[] {
   const list: AvailableCommand[] = [...BUILTIN_COMMANDS];
   const seen = new Set(list.map((command) => command.name));
@@ -113,30 +88,22 @@ export function availableCommandsFor(
     seen.add(command.name);
     list.push(command);
   };
-  for (const command of session.extensionRunner.getRegisteredCommands()) {
-    push({
-      name: command.invocationName,
-      description: command.description ?? `${command.invocationName} (extension)`,
-      _meta: { pi: { source: "extension", path: command.sourceInfo.path } },
-    });
-  }
-  for (const template of session.promptTemplates) {
+  for (const template of prompts) {
+    if (template.sourceInfo.origin === "package") continue;
     push({
       name: template.name,
       description: template.description || `${template.name} (${template.sourceInfo.source})`,
-      ...(template.argumentHint !== undefined ? { input: { hint: template.argumentHint } } : {}),
+      ...(template.argumentHint === undefined ? {} : { input: { hint: template.argumentHint } }),
       _meta: { pi: { source: "prompt", path: template.filePath } },
     });
   }
-  if (options.enableSkillCommands) {
-    for (const skill of session.resourceLoader.getSkills().skills) {
-      push({
-        name: `skill:${skill.name}`,
-        description: skill.description,
-        input: { hint: "instructions for the skill" },
-        _meta: { pi: { source: "skill", path: skill.filePath } },
-      });
-    }
+  for (const skill of skills) {
+    push({
+      name: `${SKILL_COMMAND_PREFIX}${skill.name}`,
+      description: skill.description,
+      input: { hint: "instructions for the skill" },
+      _meta: { pi: { source: "skill", path: skill.filePath } },
+    });
   }
   return list;
 }

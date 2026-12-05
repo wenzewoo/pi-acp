@@ -2,25 +2,99 @@
  * Adapter-level slash commands executed without a model turn.
  */
 
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { statSync } from "node:fs";
 import { errorMessage } from "../log.ts";
-import { piInstallation, piSdk } from "../pi/api.ts";
+import { piInstallation } from "../pi/api.ts";
+import { SKILL_COMMAND_PREFIX } from "./commands.ts";
 import { modelValue, thinkingLabel } from "./config-options.ts";
+import type { Skill } from "@earendil-works/pi-coding-agent";
 import type { PiAcpSession } from "./session.ts";
 import { VERSION } from "../version.ts";
 
 export interface CommandOutcome {
-  text: string;
-  /** Surfaces changed by the command; the agent republishes them. */
-  refresh?: { config?: boolean; commands?: boolean; title?: string };
+  /** Reply text; absent when `prompt` starts a turn instead. */
+  text?: string;
+  /** Expanded prompt to run as this turn instead of answering with `text`. */
+  prompt?: string;
+  /** Config options changed; the agent republishes them. */
+  refresh?: { config?: boolean };
 }
 
-function onOff(value: string): boolean | undefined {
-  const lowered = value.toLowerCase();
-  if (["on", "true", "enable", "enabled", "1"].includes(lowered)) return true;
-  if (["off", "false", "disable", "disabled", "0"].includes(lowered)) return false;
-  return undefined;
+/** Two-column markdown table without a header row (the `/status` look). */
+function table(rows: ReadonlyArray<ReadonlyArray<unknown>>): string {
+  return [
+    "| | |",
+    "|---|---|",
+    ...rows.map(([key, value]) => `| ${cell(key)} | ${cell(value)} |`),
+  ].join("\n");
+}
+
+function cell(value: unknown): string {
+  return String(value).replace(/\|/g, "\\|").replace(/\n/g, " ");
+}
+
+function code(value: string): string {
+  return `\`${value.replace(/`/g, "\\`")}\``;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"] as const;
+  let size = bytes / 1024;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  return `${size.toFixed(size >= 10 ? 0 : 1)} ${units[unit] ?? "KB"}`;
+}
+
+function formatDuration(ms: number): string {
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`;
+}
+
+function fileSize(path: string): string {
+  try {
+    return formatBytes(statSync(path).size);
+  } catch {
+    return "unknown";
+  }
+}
+
+function reduction(before: number, after: number): string {
+  if (before <= 0 || after >= before) return "0%";
+  return `${Math.round((1 - after / before) * 100)}%`;
+}
+
+const MAX_SKILL_DESCRIPTION = 100;
+
+function skillList(skills: readonly Skill[]): string {
+  return [
+    table(
+      skills.map((skill) => [
+        code(`${SKILL_COMMAND_PREFIX}${skill.name}`),
+        skill.description.length > MAX_SKILL_DESCRIPTION
+          ? `${skill.description.slice(0, MAX_SKILL_DESCRIPTION - 1)}…`
+          : skill.description,
+      ]),
+    ),
+    "",
+    "Run one with `/skills:<name> [instructions]`.",
+  ].join("\n");
+}
+
+/** `/skills:<name> [instructions]` expands to the prompt pi runs for a skill. */
+function skillCommandOutcome(
+  pi: PiAcpSession["session"],
+  name: string,
+  args: string,
+): CommandOutcome {
+  const skills = pi.resourceLoader.getSkills().skills;
+  const requested = name.slice(SKILL_COMMAND_PREFIX.length);
+  const skill = skills.find((candidate) => candidate.name === requested);
+  if (skill === undefined)
+    return { text: `**⚠ Unknown skill** — \`${requested}\`\n\n${skillList(skills)}` };
+  return { prompt: `/skill:${skill.name}${args.length > 0 ? ` ${args}` : ""}` };
 }
 
 export async function runBuiltinCommand(
@@ -29,6 +103,7 @@ export async function runBuiltinCommand(
   args: string,
 ): Promise<CommandOutcome | undefined> {
   const pi = session.session;
+  if (name.startsWith(SKILL_COMMAND_PREFIX)) return skillCommandOutcome(pi, name, args);
   switch (name) {
     case "status": {
       const model = pi.model;
@@ -68,174 +143,79 @@ export async function runBuiltinCommand(
       const diagnostics = session.diagnostics;
       return {
         text: [
-          "| | |",
-          "|---|---|",
-          ...rows.map(([key, value]) => `| ${key} | ${value} |`),
+          table(rows),
           ...(diagnostics.length > 0
-            ? ["", "Diagnostics:", ...diagnostics.map((d) => `- ${d}`)]
+            ? ["", "**Diagnostics**", ...diagnostics.map((d) => `- ${d}`)]
             : []),
         ].join("\n"),
       };
     }
-    case "model": {
-      const models = pi.modelRuntime.getAvailableSnapshot();
-      const current = pi.model !== undefined ? modelValue(pi.model) : undefined;
-      if (args.length === 0) {
-        const lines = models.map(
-          (m) => `${modelValue(m) === current ? "→" : " "} ${modelValue(m)} — ${m.name}`,
-        );
-        return {
-          text: [
-            `model: ${current ?? "(none)"}`,
-            "",
-            ...(lines.length > 0 ? lines : ["no models available — authenticate first"]),
-            "",
-            "switch with /model <provider/id>",
-          ].join("\n"),
-        };
-      }
-      try {
-        await session.setModel(args);
-      } catch (error: unknown) {
-        return { text: `⚠ ${errorMessage(error)}` };
-      }
-      return {
-        text: `model → ${pi.model !== undefined ? modelValue(pi.model) : args}`,
-        refresh: { config: true },
-      };
-    }
-    case "thinking": {
-      const levels = pi.getAvailableThinkingLevels();
-      if (args.length === 0)
-        return {
-          text: `thinking: ${thinkingLabel(pi.thinkingLevel)} (available: ${levels
-            .map(thinkingLabel)
-            .join(", ")})`,
-        };
-      try {
-        session.setThinking(args.toLowerCase());
-      } catch (error: unknown) {
-        return { text: `⚠ ${errorMessage(error)}` };
-      }
-      return { text: `thinking → ${thinkingLabel(pi.thinkingLevel)}`, refresh: { config: true } };
-    }
     case "compact": {
       try {
         const result = await pi.compact(args.length > 0 ? args : undefined);
+        const after = result.estimatedTokensAfter;
         return {
-          text: `Compaction completed (${result.tokensBefore.toLocaleString()} tokens before).\n\n${result.summary}`,
+          text: [
+            table([
+              ["Tokens before", result.tokensBefore.toLocaleString()],
+              ...(after !== undefined
+                ? [
+                    ["Tokens after", `${after.toLocaleString()} (estimated)`],
+                    ["Reduction", reduction(result.tokensBefore, after)],
+                  ]
+                : []),
+            ]),
+            "",
+            "### Summary",
+            "",
+            result.summary,
+          ].join("\n"),
         };
       } catch (error: unknown) {
-        return { text: `⚠ compaction failed: ${errorMessage(error)}` };
+        return { text: `**⚠ Compaction failed** — ${errorMessage(error)}` };
       }
-    }
-    case "autocompact": {
-      const requested =
-        args.length === 0 || args.toLowerCase() === "toggle"
-          ? !pi.autoCompactionEnabled
-          : onOff(args);
-      if (requested === undefined) return { text: "usage: /autocompact on|off|toggle" };
-      pi.setAutoCompactionEnabled(requested);
-      return {
-        text: `auto-compaction ${requested ? "enabled" : "disabled"}`,
-        refresh: { config: true },
-      };
-    }
-    case "name":
-    case "rename": {
-      if (args.length === 0)
-        return { text: `session name: ${pi.sessionName ?? "(unset)"}\nusage: /${name} <name>` };
-      pi.setSessionName(args);
-      return { text: `session name → ${args}`, refresh: { title: args } };
-    }
-    case "skills": {
-      const skills = pi.resourceLoader.getSkills().skills;
-      if (skills.length === 0) return { text: "No skills are available." };
-      const enabled = pi.settingsManager.getEnableSkillCommands();
-      return {
-        text: [
-          ...skills.map((skill) => `- **${skill.name}** — ${skill.description}`),
-          "",
-          enabled
-            ? "invoke with /skill:<name> <instructions>"
-            : "skill commands are disabled in pi settings",
-        ].join("\n"),
-      };
     }
     case "session": {
       const stats = pi.getSessionStats();
       const t = stats.tokens;
       return {
-        text: [
-          `Session: ${stats.sessionId}`,
-          ...(stats.sessionFile !== undefined ? [`File: ${stats.sessionFile}`] : []),
-          `Messages: ${stats.totalMessages} (${stats.userMessages} user, ${stats.assistantMessages} assistant, ${stats.toolCalls} tool calls)`,
-          `Tokens: in ${t.input.toLocaleString()}, out ${t.output.toLocaleString()}, cache read ${t.cacheRead.toLocaleString()}, cache write ${t.cacheWrite.toLocaleString()}, total ${t.total.toLocaleString()}`,
-          `Cost: $${stats.cost.toFixed(4)}`,
-        ].join("\n"),
+        text: table([
+          ["Session", code(stats.sessionId)],
+          ...(stats.sessionFile !== undefined ? [["File", code(stats.sessionFile)]] : []),
+          [
+            "Messages",
+            `${stats.totalMessages} total — ${stats.userMessages} user / ${stats.assistantMessages} assistant / ${stats.toolCalls} tool calls`,
+          ],
+          ["Input tokens", t.input.toLocaleString()],
+          ["Output tokens", t.output.toLocaleString()],
+          ["Cache read", t.cacheRead.toLocaleString()],
+          ["Cache write", t.cacheWrite.toLocaleString()],
+          ["Total tokens", t.total.toLocaleString()],
+          ["Cost", `$${stats.cost.toFixed(4)}`],
+        ]),
       };
     }
     case "export": {
-      if (pi.messages.length === 0) return { text: "Nothing to export yet — send a prompt first." };
+      if (pi.getSessionStats().totalMessages === 0)
+        return { text: "> Nothing to export yet — send a prompt first." };
       try {
         const path = await pi.exportToHtml(args.length > 0 ? args : undefined);
-        return { text: `Session exported: ${path}` };
+        return {
+          text: table([
+            ["Exported", code(path)],
+            ["Size", fileSize(path)],
+            ["Messages", pi.messages.length.toLocaleString()],
+          ]),
+        };
       } catch (error: unknown) {
-        return { text: `⚠ export failed: ${errorMessage(error)}` };
+        return { text: `**⚠ Export failed** — ${errorMessage(error)}` };
       }
-    }
-    case "tools": {
-      const all = pi.getAllTools().map((tool) => tool.name);
-      const active = new Set(pi.getActiveToolNames());
-      if (args.length === 0) {
-        return {
-          text: [
-            "tools:",
-            ...all.map((name) => `${active.has(name) ? "[x]" : "[ ]"} ${name}`),
-            "",
-            "set with /tools <name…>",
-          ].join("\n"),
-        };
-      }
-      const requested = args.split(/[\s,]+/).filter((name) => name.length > 0);
-      const unknown = requested.filter((name) => !all.includes(name));
-      if (unknown.length > 0) return { text: `⚠ unknown tools: ${unknown.join(", ")}` };
-      pi.setActiveToolsByName(requested);
-      return { text: `active tools → ${pi.getActiveToolNames().join(", ")}` };
-    }
-    case "steering":
-    case "follow-up": {
-      const isSteering = name === "steering";
-      const current = isSteering ? pi.steeringMode : pi.followUpMode;
-      if (args.length === 0) return { text: `${name} mode: ${current}` };
-      const mode = args.toLowerCase();
-      if (mode !== "all" && mode !== "one-at-a-time")
-        return { text: `usage: /${name} all | one-at-a-time` };
-      if (isSteering) pi.setSteeringMode(mode);
-      else pi.setFollowUpMode(mode);
-      return { text: `${name} mode → ${mode}` };
-    }
-    case "queue": {
-      if (args.toLowerCase() === "clear") {
-        const cleared = pi.clearQueue();
-        return {
-          text: `cleared ${cleared.steering.length + cleared.followUp.length} queued message(s)`,
-        };
-      }
-      const steering = pi.getSteeringMessages();
-      const followUp = pi.getFollowUpMessages();
-      return {
-        text: [
-          `queued: ${steering.length} steering, ${followUp.length} follow-up`,
-          ...steering.map((m) => `- [steer] ${m.split("\n", 1)[0]}`),
-          ...followUp.map((m) => `- [follow-up] ${m.split("\n", 1)[0]}`),
-        ].join("\n"),
-      };
     }
     case "bash": {
-      if (args.length === 0) return { text: "usage: /bash <command>" };
+      if (args.length === 0) return { text: "**Usage:** `/bash <command>`" };
       const denial = session.shellDenial(args);
-      if (denial !== undefined) return { text: denial };
+      if (denial !== undefined) return { text: `**⚠ Blocked** — ${denial}` };
+      const started = Date.now();
       const toolCallId = `user-bash-${Date.now().toString(36)}`;
       session.emit({
         sessionUpdate: "tool_call",
@@ -285,7 +265,14 @@ export async function runBuiltinCommand(
             cancelled: result.cancelled,
           },
         });
-        return { text: `exit ${result.exitCode ?? "?"}${result.cancelled ? " (cancelled)" : ""}` };
+        const lines = result.output.split("\n").filter((line) => line.length > 0).length;
+        return {
+          text: table([
+            ["Exit", result.cancelled ? "cancelled" : `${result.exitCode ?? "?"}`],
+            ["Duration", formatDuration(Date.now() - started)],
+            ["Output", `${lines} ${lines === 1 ? "line" : "lines"}`],
+          ]),
+        };
       } catch (error: unknown) {
         session.emit({
           sessionUpdate: "tool_call_update",
@@ -295,24 +282,6 @@ export async function runBuiltinCommand(
         });
         return { text: `⚠ ${errorMessage(error)}` };
       }
-    }
-    case "reload": {
-      try {
-        await pi.reload();
-      } catch (error: unknown) {
-        return { text: `⚠ reload failed: ${errorMessage(error)}` };
-      }
-      return {
-        text: "reloaded extensions, skills, prompts, and context files",
-        refresh: { commands: true, config: true },
-      };
-    }
-    case "changelog": {
-      const path = join(piSdk.getPackageDir(), "CHANGELOG.md");
-      if (!existsSync(path)) return { text: `pi changelog not found (${path})` };
-      let text = readFileSync(path, "utf8");
-      if (text.length > 20_000) text = `${text.slice(0, 20_000)}\n\n…(truncated)`;
-      return { text };
     }
     default:
       return undefined;

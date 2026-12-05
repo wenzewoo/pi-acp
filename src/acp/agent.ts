@@ -1018,25 +1018,22 @@ export class PiAcpAgent implements AcpAgent {
       await session.flush();
       return { stopReason: "end_turn" };
     }
+    let turnText = converted.text;
     if (slash !== undefined && isBuiltinCommand(slash.name)) {
-      if (session.isRunning && !["status", "queue", "session"].includes(slash.name)) {
+      if (session.isRunning && !["status", "session"].includes(slash.name)) {
         session.text(`⚠ /${slash.name} is unavailable while a turn is running.`);
         return { stopReason: "end_turn" };
       }
       const outcome = await runBuiltinCommand(session, slash.name, slash.args);
       if (outcome !== undefined) {
-        session.text(outcome.text);
-        if (outcome.refresh?.title !== undefined) {
-          session.emit({
-            sessionUpdate: "session_info_update",
-            title: outcome.refresh.title,
-            updatedAt: new Date().toISOString(),
-          });
+        if (outcome.prompt === undefined) {
+          session.text(outcome.text ?? "");
+          if (outcome.refresh?.config === true) session.publishConfigOptions();
+          await session.flush();
+          return { stopReason: "end_turn" };
         }
-        if (outcome.refresh?.config === true) session.publishConfigOptions();
-        if (outcome.refresh?.commands === true) session.publishCommands();
-        await session.flush();
-        return { stopReason: "end_turn" };
+        // `/skills` picked one: the expanded skill prompt is this turn's prompt.
+        turnText = outcome.prompt;
       }
     }
 
@@ -1045,7 +1042,7 @@ export class PiAcpAgent implements AcpAgent {
     if (!session.isRunning) await this.requireModel(session);
     let stopReason;
     try {
-      stopReason = await session.prompt(converted.text, converted.images);
+      stopReason = await session.prompt(turnText, converted.images);
     } catch (error: unknown) {
       throw await this.enrichAuthError(error);
     }

@@ -5,6 +5,26 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+- Shrunk the advertised slash command surface to the commands the adapter implements itself plus
+  the user's own commands: `/status`, `/compact`, `/session`, `/export`, `/bash`, the user's
+  prompt templates, and one command per skill. `/model`, `/thinking`, `/autocompact`, `/name`,
+  `/rename`, `/tools`, `/skills`, `/steering`, `/follow-up`, `/queue` and `/reload` are no longer
+  advertised (clients drive model and thinking through config options) and `/changelog` is gone
+  entirely. Anything pi still handles natively works when typed, it is just not published as an
+  `available_commands_update` entry
+- Prompt template and skill advertising follows the user, not plugins: agent-dir and project
+  `prompts/*.md` keep their description and argument hint, while commands registered by
+  extensions and templates shipped by packages are not published. Adapter commands come first,
+  then prompt templates, then skills
+- One flat command per skill, `/skills:<name> [instructions]`: the command list itself is the
+  skill menu, since most ACP clients render no second level and a separate `skills` command adds
+  nothing. A skill command expands to `/skill:<name>` and runs as that turn's prompt; an unknown
+  name answers with the available skills as a table. `/skill:<name>` still works when typed; it is
+  just not advertised
+- Built-in command output renders as compact markdown tables instead of plain lines: `/session`
+  splits tokens into input/output/cache rows, `/compact` reports tokens before/after and the
+  reduction above its summary, `/export` reports file, size and message count, and `/bash` reports
+  exit status, duration and output size
 - Removed the `plan` tool and ACP `plan` session updates: the client-side checklist cost a
 tool call per step and the model's own output already carries the plan. Sessions keep their
 old `acp.plan` entries, which are still skipped during replay.

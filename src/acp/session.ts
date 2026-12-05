@@ -701,9 +701,10 @@ export class PiAcpSession {
   }
 
   availableCommands(): AvailableCommand[] {
-    return availableCommandsFor(this.session, {
-      enableSkillCommands: this.session.settingsManager.getEnableSkillCommands(),
-    });
+    return availableCommandsFor(
+      this.session.resourceLoader.getSkills().skills,
+      this.session.promptTemplates,
+    );
   }
 
   publishCommands(): void {

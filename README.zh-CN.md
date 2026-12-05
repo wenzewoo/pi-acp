@@ -108,11 +108,15 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
     客户端渲染成原生允许/拒绝；`--no-approvals` 或 `PI_ACP_APPROVALS=0` 关闭
   - `ask` 工具：模型可向用户提问，有选项走 elicitation 表单（客户端不支持则退到
     `request_permission`），无选项要求自由文本
-- 会话配置：模型、thinking、自动压缩、审批策略
+- 会话配置：模型、thinking、审批策略
 - 会话标题：首条用户消息自动命名（截断 60 字符）并发 `session_info_update`，同时写入
-  Pi 会话名；`/name` 可覆盖，`session/load` 会重放标题
+  Pi 会话名；`session/load` 会重放标题
 - 标准 ACP `systemPrompt`（`append` / `override`），同时兼容旧的 `_meta.systemPrompt`
-- Slash commands：适配器内置命令、Prompt 模板、技能命令、扩展命令
+- Slash commands：适配器自己的命令 —— `/status`、`/compact`、`/session`、`/export`、`/bash`
+  —— 加上你自己写的 Prompt 模板（`<agent dir>/prompts/*.md`、`<project>/.pi/prompts/*.md`）以及
+  每个技能一条扁平命令 `/skills:<name> [instructions]`，命令面板本身就是技能菜单。扩展注入的
+  命令、包自带的资源、Pi 其他原生命令仍由 Pi 处理、不再发布（直接输入 `/skill:<name>` 依然
+  可用）
 - MCP：stdio 和 Streamable HTTP，客户端的 `mcpServers` 注册到 Pi 的 MCP 扩展
 - 用量：每轮 `usage_update` 和 prompt 响应中的 usage
 - 压缩、重试通知、session info、available commands、config option 更新

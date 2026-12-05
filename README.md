@@ -114,12 +114,16 @@ Every option also has an environment variable:
     `PI_ACP_APPROVALS=0`
   - `ask` tool: the model can question the user, with option forms when the client supports
     elicitation and `request_permission` otherwise
-- Session config options: model, thinking, auto-compaction, approval policy
+- Session config options: model, thinking, approval policy
 - Session titles: the first user message names the session (truncated to 60 characters),
-  emitted as `session_info_update` and stored as the Pi session name; `/name` overrides it and
-  `session/load` replays it
+  emitted as `session_info_update` and stored as the Pi session name; `session/load` replays it
 - Standard ACP `systemPrompt` (`append` / `override`) plus the legacy `_meta.systemPrompt`
-- Slash commands: adapter commands, prompt templates, skill commands, extension commands
+- Slash commands: the adapter's own commands — `/status`, `/compact`, `/session`, `/export`,
+  `/bash` — plus your own prompt templates (`<agent dir>/prompts/*.md`,
+  `<project>/.pi/prompts/*.md`) and one flat command per skill, `/skills:<name> [instructions]`,
+  so the command list itself is the skill menu. Commands injected by extensions, resources shipped
+  by packages, and pi's other native commands stay with Pi and are not advertised (typing
+  `/skill:<name>` still works)
 - MCP: stdio and Streamable HTTP; client `mcpServers` are registered with Pi's MCP extension
 - Usage: per-turn `usage_update` and usage in the prompt response
 - Compaction, retry notices, session info, available commands, config option updates
