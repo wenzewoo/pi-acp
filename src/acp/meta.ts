@@ -1,5 +1,5 @@
 /**
- * `_meta` namespace owned by this adapter. See docs/metadata.md for the registry.
+ * `_meta` namespace owned by this adapter. Clients ignore keys they do not know.
  */
 export const META_NS = "pi";
 
