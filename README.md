@@ -116,8 +116,11 @@ Every option also has an environment variable:
   - `ask` tool: the model can question the user, with option forms when the client supports
     elicitation and `request_permission` otherwise
 - Session config options: model, thinking, approval policy
-- Session titles: the first user message names the session (truncated to 60 characters),
-  emitted as `session_info_update` and stored as the Pi session name; `session/load` replays it
+- Session titles: the first user message names the session immediately, truncated as a
+  placeholder, then a single small completion on the session's own model rewrites it into a
+  3-6 word summary once the first turn settles. Both go out as `session_info_update` and are
+  stored as the Pi session name, which `session/load` replays; a name the client or pi set in the
+  meantime wins, and a failed summary keeps the placeholder
 - Standard ACP `systemPrompt` (`append` / `override`) plus the legacy `_meta.systemPrompt`
 - Slash commands: the adapter's own commands — `/status`, `/compact`, `/session`, `/export`,
   `/command` — plus your own prompt templates (`<agent dir>/prompts/*.md`,

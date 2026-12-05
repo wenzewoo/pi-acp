@@ -110,8 +110,9 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
   - `ask` 工具：模型可向用户提问，有选项走 elicitation 表单（客户端不支持则退到
     `request_permission`），无选项要求自由文本
 - 会话配置：模型、thinking、审批策略
-- 会话标题：首条用户消息自动命名（截断 60 字符）并发 `session_info_update`，同时写入
-  Pi 会话名；`session/load` 会重放标题
+- 会话标题：首条用户消息先给出截断后的占位标题，首轮结束后再用会话模型发一次小请求，
+  改写成 3-6 个词的摘要；两者都通过 `session_info_update` 发出并写入 Pi 会话名，`session/load`
+  会重放。期间若客户端或 pi 自己改了名字则以它为准，摘要失败则保留占位标题
 - 标准 ACP `systemPrompt`（`append` / `override`），同时兼容旧的 `_meta.systemPrompt`
 - Slash commands：适配器自己的命令 —— `/status`、`/compact`、`/session`、`/export`、`/command`
   —— 加上你自己写的 Prompt 模板（`<agent dir>/prompts/*.md`、`<project>/.pi/prompts/*.md`）以及

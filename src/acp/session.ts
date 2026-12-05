@@ -52,6 +52,7 @@ import { nextAssistantMessageId } from "./message-id.ts";
 import { piMeta } from "./meta.ts";
 import { piMcpExtensions, planAcpMcpServers } from "./mcp.ts";
 import { createAskTool } from "./ask.ts";
+import { summarizeTitle, titleFromPrompt } from "./session-title.ts";
 import { createSubagentTool } from "./subagents/tool.ts";
 import { discoverSubagents, type SubagentConfig } from "./subagents/agents.ts";
 import { runSubagent, type SubagentOutcome } from "./subagents/child.ts";
@@ -136,20 +137,6 @@ function readFileOrNull(path: string): string | null {
   }
 }
 
-const MAX_TITLE = 60;
-
-/** Session title from the first prompt: first non-empty line, trimmed and capped. */
-export function titleFromPrompt(text: string): string | undefined {
-  const line = text
-    .replace(/```[\s\S]*?```/g, " ")
-    .split("\n")
-    .map((part) => part.replace(/^[#>*\-\s]+/, "").trim())
-    .find((part) => part !== "");
-  if (line === undefined) return undefined;
-  const collapsed = line.replace(/\s+/g, " ");
-  return collapsed.length > MAX_TITLE ? `${collapsed.slice(0, MAX_TITLE - 1)}…` : collapsed;
-}
-
 export class PiAcpSession {
   readonly cwd: string;
   readonly conn: AgentSideConnection;
@@ -179,6 +166,9 @@ export class PiAcpSession {
   private readonly approvedTools = new Set<string>();
   /** Live subagent sessions, aborted when this session closes. */
   private readonly childSessions = new Set<AgentSession>();
+  /** Truncated first-prompt title, kept until the model rewrites it. */
+  private placeholderTitle: string | undefined;
+  private titleRefined = false;
 
   private constructor(options: SessionOpenOptions) {
     this.cwd = options.cwd;
@@ -792,6 +782,36 @@ export class PiAcpSession {
       logDebug(`could not set session name: ${errorMessage(error)}`);
     }
     this.emit({ sessionUpdate: "session_info_update", title, updatedAt: new Date().toISOString() });
+    // A slash command says nothing about the session, so it keeps its own label.
+    if (!prompt.trimStart().startsWith("/")) this.placeholderTitle = title;
+  }
+
+  /**
+   * Replace the truncated placeholder with a model-written title once the first
+   * turn has settled. Best-effort: the placeholder stays on any failure, and a name
+   * the client or pi set in the meantime wins.
+   */
+  private async refineTitle(): Promise<void> {
+    if (this.titleRefined || this.placeholderTitle === undefined) return;
+    this.titleRefined = true;
+    const placeholder = this.placeholderTitle;
+    const model = this.session.model;
+    const modelRuntime = this.runtime?.services.modelRuntime;
+    if (model === undefined || modelRuntime === undefined) return;
+    const title = await summarizeTitle({
+      modelRuntime,
+      model,
+      messages: this.session.messages,
+    });
+    if (title === undefined || title === placeholder || this.closed) return;
+    if (this.session.sessionName !== placeholder) return;
+    try {
+      this.session.setSessionName(title);
+    } catch (error: unknown) {
+      logDebug(`could not set session name: ${errorMessage(error)}`);
+      return;
+    }
+    this.emit({ sessionUpdate: "session_info_update", title, updatedAt: new Date().toISOString() });
   }
 
   replayHistory(): void {
@@ -902,6 +922,7 @@ export class PiAcpSession {
   private settle(): void {
     const inflight = this.inflight;
     if (inflight === undefined || inflight.settlement) return;
+    if (this.placeholderTitle !== undefined) void this.refineTitle();
     const changes = this.projection.fileChanges();
     if (changes.length > 0) {
       this.emit({

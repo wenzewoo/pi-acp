@@ -20,6 +20,11 @@ updates, so keep the version headings in the `## [x.y.z]` form.
   the parent's approval policy and workspace boundary, writes its transcript to its own session
   file with an `acp.subagent` marker, and never widens the parent's "always allow" set. Turn it
   off with `--no-subagents` / `PI_ACP_SUBAGENTS=0`
+- Session titles are summarized instead of only truncated: the first prompt still names the
+  session immediately as a placeholder, and once the first turn settles one small completion on the
+  session's own model (8s timeout, 24 output tokens) rewrites it into a 3-6 word title. A slash
+  command keeps its placeholder because it says nothing about the session, a name set by the client
+  or pi wins over the rewrite, and a failed summary leaves the placeholder in place.
 - Shrunk the advertised slash command surface to the commands the adapter implements itself plus
   the user's own commands: `/status`, `/compact`, `/session`, `/export`, `/command`, the user's
   prompt templates, and one command per skill. `/model`, `/thinking`, `/autocompact`, `/name`,
