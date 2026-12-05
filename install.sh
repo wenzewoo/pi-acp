@@ -217,8 +217,8 @@ PowerShell:
   npm install -g @earendil-works/pi-coding-agent@^1
 
   # 3. pi-acp
-  git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\pi-acp"
-  cd "$env:USERPROFILE\pi-acp"
+  git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi-acp"
+  cd "$env:USERPROFILE\.pi-acp"
   npm install
   npm run build
 
@@ -229,13 +229,13 @@ PowerShell:
   #      "Pi Agent": {
   #        "type": "custom",
   #        "command": "node",
-  #        "args": ["C:\\Users\\<you>\\pi-acp\\dist\\bin.js"],
+  #        "args": ["C:\\Users\\<you>\\.pi-acp\\dist\\bin.js"],
   #        "env": {}
   #      }
   #    }
 
   # 5. Sign in once (the pi-acp launcher is a shell script, so call node directly)
-  node "$env:USERPROFILE\pi-acp\dist\bin.js" --terminal-login
+  node "$env:USERPROFILE\.pi-acp\dist\bin.js" --terminal-login
 
 Updating: git pull, then npm install and npm run build in the checkout.
 Removing: delete the checkout and the "Pi Agent" entry from settings.json;

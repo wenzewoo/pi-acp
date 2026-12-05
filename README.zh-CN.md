@@ -54,8 +54,8 @@ Windows 上请用 PowerShell：
 ```powershell
 winget install OpenJS.NodeJS.LTS                                  # Node >= 22.19
 npm install -g @earendil-works/pi-coding-agent@^1                  # Pi（pi.dev 的安装脚本是 POSIX）
-git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\pi-acp"
-cd "$env:USERPROFILE\pi-acp"
+git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi-acp"
+cd "$env:USERPROFILE\.pi-acp"
 npm install
 npm run build
 ```
@@ -69,14 +69,14 @@ Zed 直接用 `node` 跑构建产物：
     "Pi Agent": {
       "type": "custom",
       "command": "node",
-      "args": ["C:\\Users\\<you>\\pi-acp\\dist\\bin.js"],
+      "args": ["C:\\Users\\<you>\\.pi-acp\\dist\\bin.js"],
       "env": {}
     }
   }
 }
 ```
 
-登录一次：`node "$env:USERPROFILE\pi-acp\dist\bin.js" --terminal-login`。更新即 `git pull` 后
+登录一次：`node "$env:USERPROFILE\.pi-acp\dist\bin.js" --terminal-login`。更新即 `git pull` 后
 重跑 `npm install` 和 `npm run build`；卸载则是删掉检出目录与 `Pi Agent` 条目。若用 WSL，改在
 WSL 内运行本脚本，并把 Zed 的 `command` 设为 `wsl`、args 设为 `["-e", "pi-acp"]`。
 

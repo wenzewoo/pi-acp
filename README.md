@@ -61,8 +61,8 @@ On Windows, in PowerShell:
 ```powershell
 winget install OpenJS.NodeJS.LTS                                  # Node >= 22.19
 npm install -g @earendil-works/pi-coding-agent@^1                  # Pi (pi.dev's installer is POSIX)
-git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\pi-acp"
-cd "$env:USERPROFILE\pi-acp"
+git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi-acp"
+cd "$env:USERPROFILE\.pi-acp"
 npm install
 npm run build
 ```
@@ -76,14 +76,14 @@ script, so point Zed at `node` running the built entry point:
     "Pi Agent": {
       "type": "custom",
       "command": "node",
-      "args": ["C:\\Users\\<you>\\pi-acp\\dist\\bin.js"],
+      "args": ["C:\\Users\\<you>\\.pi-acp\\dist\\bin.js"],
       "env": {}
     }
   }
 }
 ```
 
-Sign in once with `node "$env:USERPROFILE\pi-acp\dist\bin.js" --terminal-login`. Updating is
+Sign in once with `node "$env:USERPROFILE\.pi-acp\dist\bin.js" --terminal-login`. Updating is
 `git pull` followed by `npm install` and `npm run build`; removing is deleting the checkout and the
 `Pi Agent` entry. Under WSL, run this installer inside WSL instead and set Zed's `command` to `wsl`
 with args `["-e", "pi-acp"]`.
