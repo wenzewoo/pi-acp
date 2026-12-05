@@ -80,6 +80,8 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 - Removed the `plan` tool and ACP `plan` session updates: the client-side checklist cost a
 tool call per step and the model's own output already carries the plan. Sessions keep their
 old `acp.plan` entries, which are still skipped during replay.
+- An `ask` tool call is titled with the question (`Ask: Which database?`, first line, 60 chars)
+instead of the bare tool name, so the panel shows what is being asked without expanding the card.
 
 ## [0.2.0]
 

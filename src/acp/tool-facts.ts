@@ -105,6 +105,11 @@ export function classifyToolCall(
     }
     case "ls":
       return facts("search", displayPath !== undefined ? `List ${displayPath}` : "List directory");
+    case "ask": {
+      // The question is the point of the card: a bare `ask` says nothing when collapsed.
+      const question = asString(record["question"]);
+      return facts("other", question !== undefined ? `Ask: ${firstLine(question, 60)}` : "Ask");
+    }
     case "subagent":
     case "delegate": {
       // The card must say which agents ran without being expanded.
