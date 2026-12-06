@@ -111,6 +111,10 @@ labelled as edits.
   search (`Search for 'needle' in src/acp`), and an MCP or extension tool that takes a path shows
   it the same way (`fs: read src/a.ts`, `fs: remove dist`). A path outside the session stays
   absolute, and a tool without a path argument keeps its bare label.
+- Model descriptions read as two short lines instead of one long run-on: `OpenCode Go · DeepSeek
+  V4.1 Flash 1017`, then `1M ctx · 393.2K out · reasoning · image`. The model id, the price and a
+  plain `text` input are gone — the id is already the option value, the client prices the session
+  itself, and text is the default
 
 ## [0.2.0]
 

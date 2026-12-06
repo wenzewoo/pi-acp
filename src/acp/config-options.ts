@@ -89,20 +89,18 @@ function formatTokens(tokens: number): string {
   return `${tokens}`;
 }
 
-function formatPrice(rate: number): string {
-  return `$${Number(rate.toFixed(2))}`;
-}
-
-/** Two-line option description: provider and model names, then the specs. */
+/**
+ * Two short lines: provider and model names, then the specs. The model id stays
+ * out (it is the option value) and text-only input is implicit, so the specs
+ * line carries only what distinguishes a model.
+ */
 export function modelDescription(model: Model<string>, providerName: string): string {
-  const { input, output } = model.cost;
+  const modalities = model.input.filter((modality) => modality !== "text");
   const specs = [
-    model.id,
-    `${formatTokens(model.contextWindow)} context`,
-    `${formatTokens(model.maxTokens)} output`,
+    `${formatTokens(model.contextWindow)} ctx`,
+    `${formatTokens(model.maxTokens)} out`,
     model.reasoning ? "reasoning" : undefined,
-    model.input.length > 0 ? model.input.join("+") : "text",
-    input === 0 && output === 0 ? "free" : `${formatPrice(input)}/${formatPrice(output)} per Mtok`,
+    modalities.length > 0 ? modalities.join("+") : undefined,
   ].filter((part) => part !== undefined);
   return `${providerName} · ${model.name}\n${specs.join(" · ")}`;
 }
