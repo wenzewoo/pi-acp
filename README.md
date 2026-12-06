@@ -145,7 +145,6 @@ Every option also has an environment variable:
 | `--trust-projects` | `PI_ACP_TRUST_PROJECTS=1` | Load project `.pi/` resources |
 | `--no-delegation` | `PI_ACP_DELEGATION=0` | Do not use client fs/terminal capabilities |
 | `--no-subagents` | `PI_ACP_SUBAGENTS=0` | Do not register the `subagent` tool |
-| `--turn-stats-icons <style>` | `PI_ACP_TURN_STATS_ICONS` | Glyphs on the turn-stats line: `nerd` or `emoji` (default: probe local fonts) |
 
 `PI_ACP_DEBUG=1` writes verbose diagnostics to stderr. stdout carries ACP only.
 
@@ -159,11 +158,11 @@ Every option also has an environment variable:
 - Turn stats: each settled turn ends with one plain text line appended to the assistant message
   — ` 6.6s ·  133 tok/s ·  769→42 187.6k Cached ·  19% ·   $0.0021` — behind Nerd Font clock, bolt,
   exchange, database and dollar glyphs, wrapped in italics. Those glyphs need a Nerd Font, so the
-  adapter checks the local font list at startup and falls back to emoji when none is installed;
-  `--turn-stats-icons nerd|emoji` overrides the guess. A cancelled turn or one that hit the
-  token cap names that reason at the end. Speed is output tokens over assistant streaming time only,
-  so tool calls do not dilute it. The same numbers also ride in `_meta.pi` (`durationMs`,
-  `generationMs`, `tokensPerSecond`, `tokens{input,output,cachedRead,cachedWrite,thought,total}`,
+  adapter checks the local font list at startup and falls back to emoji when none is installed.
+  A cancelled turn or one that hit the token cap names that reason at the end. Speed is output
+  tokens over assistant streaming time only, so tool calls do not dilute it. The same numbers also
+  ride in `_meta.pi` (`durationMs`, `generationMs`, `tokensPerSecond`,
+  `tokens{input,output,cachedRead,cachedWrite,thought,total}`,
   `costUsd`, `stopReason`), and a settle-time `usage_update` refreshes the client's own context/cost
   indicator. None of it is written to the session file or sent to the model, and `session/load`
   does not replay it

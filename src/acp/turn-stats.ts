@@ -29,7 +29,7 @@ export interface TurnStats {
   stopReason: StopReason;
 }
 
-export type IconStyle = "nerd" | "emoji";
+type IconStyle = "nerd" | "emoji";
 
 export interface IconGlyphs {
   time: string;
@@ -55,10 +55,6 @@ const EMOJI: IconGlyphs = {
   context: "📊",
   cost: "💵",
 };
-
-export function isIconStyle(value: string): value is IconStyle {
-  return value === "nerd" || value === "emoji";
-}
 
 export function glyphsFor(style: IconStyle): IconGlyphs {
   return style === "nerd" ? NERD : EMOJI;
@@ -110,9 +106,8 @@ export function hasNerdFont(): boolean {
   return detected;
 }
 
-/** Explicit choice wins; otherwise trust the local font list, then fall back to emoji. */
-export function resolveIconStyle(explicit: IconStyle | undefined): IconStyle {
-  if (explicit !== undefined) return explicit;
+/** Trust the local font list, then fall back to emoji. */
+export function resolveIconStyle(): IconStyle {
   return hasNerdFont() ? "nerd" : "emoji";
 }
 

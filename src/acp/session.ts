@@ -190,7 +190,7 @@ export class PiAcpSession {
     this.systemPrompt = options.systemPrompt;
     this.scope = new WorkspaceScope(options.cwd);
     this.directoryPlan = options.directoryPlan;
-    this.statsIcons = glyphsFor(resolveIconStyle(options.settings.turnStatsIcons));
+    this.statsIcons = glyphsFor(resolveIconStyle());
     this.projection = new SessionProjection({
       cwd: options.cwd,
       // A delegated client terminal owns the presentation; the display-terminal
