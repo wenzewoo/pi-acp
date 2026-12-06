@@ -146,9 +146,9 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
   `session/list`、`session/delete`、`session/close`
 - 完整的 prompt 生命周期、流式文本和思考、`session/cancel`
 - 轮次统计：每轮结束在 assistant 消息末尾追加一行斜体文本
-  —— ` 6.6s ·  133 tok/s ·  769→42 187.6k Cached ·  19% ·   $0.0021`，依次是 Nerd Font 的
-  时钟、闪电、exchange、数据库、美元字形。这些字形需要 Nerd Font，所以适配器启动时会查本机字体列表，
-  没装就退回 emoji。被打断或撞上 token 上限的轮次会在末尾标明原因。
+  —— ` 5.3s ·  164 tok/s ·  132→301 54.3k Cached ·  5% ·  $0.0021`，各数字之前是时钟、闪电、
+  exchange、数据库、美元五个 Nerd Font 字形。整行是斜体，客户端字体列表里需要有 Nerd Font
+  才能显示这些字形，适配器不在启动时探测字体。被打断或撞上 token 上限的轮次会在末尾标明原因。
   速度只按 assistant 流式时长计算，工具执行时间不计入。同样的数字也放在 `_meta.pi` 里
   （`durationMs`、`generationMs`、`tokensPerSecond`、
   `tokens{input,output,cachedRead,cachedWrite,thought,total}`、`costUsd`、`stopReason`），

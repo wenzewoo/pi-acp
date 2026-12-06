@@ -8,9 +8,6 @@
  */
 
 import type { StopReason, Usage } from "@agentclientprotocol/sdk";
-import { readdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 
 export interface TurnContextUsage {
   /** Estimated context tokens, or null when unknown (right after compaction). */
@@ -29,87 +26,14 @@ export interface TurnStats {
   stopReason: StopReason;
 }
 
-type IconStyle = "nerd" | "emoji";
-
-export interface IconGlyphs {
-  time: string;
-  speed: string;
-  tokens: string;
-  context: string;
-  cost: string;
-}
-
 /** Font Awesome 4 glyphs, bundled with every Nerd Font. */
-const NERD: IconGlyphs = {
+const ICONS = {
   time: "\uf017", // nf-fa-clock_o
   speed: "\uf0e7", // nf-fa-bolt
   tokens: "\uf0ec", // nf-fa-exchange
   context: "\uf1c0", // nf-fa-database
   cost: "\uf155", // nf-fa-dollar
 };
-
-const EMOJI: IconGlyphs = {
-  time: "⏱",
-  speed: "⚡",
-  tokens: "🔄",
-  context: "📊",
-  cost: "💵",
-};
-
-export function glyphsFor(style: IconStyle): IconGlyphs {
-  return style === "nerd" ? NERD : EMOJI;
-}
-
-/** Font directories worth scanning, most likely first. */
-function fontRoots(): string[] {
-  const home = homedir();
-  const roots: string[] = [];
-  if (process.platform === "darwin") {
-    roots.push(join(home, "Library/Fonts"), "/Library/Fonts", "/System/Library/Fonts");
-  } else if (process.platform === "win32") {
-    const local = process.env["LOCALAPPDATA"];
-    if (local !== undefined) roots.push(join(local, "Microsoft/Windows/Fonts"));
-    roots.push("C:\\Windows\\Fonts");
-  } else {
-    roots.push(
-      join(home, ".local/share/fonts"),
-      join(home, ".fonts"),
-      "/usr/share/fonts",
-      "/usr/local/share/fonts",
-    );
-  }
-  return roots;
-}
-
-function dirHasNerdFont(dir: string, depth: number): boolean {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return false;
-  }
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (depth > 0 && dirHasNerdFont(join(dir, entry.name), depth - 1)) return true;
-      continue;
-    }
-    if (/nerd/i.test(entry.name)) return true;
-  }
-  return false;
-}
-
-let detected: boolean | undefined;
-
-/** True when a Nerd Font file is installed locally. Cached for the process. */
-export function hasNerdFont(): boolean {
-  detected ??= fontRoots().some((root) => dirHasNerdFont(root, 3));
-  return detected;
-}
-
-/** Trust the local font list, then fall back to emoji. */
-export function resolveIconStyle(): IconStyle {
-  return hasNerdFont() ? "nerd" : "emoji";
-}
 
 const STOP_REASON_LABELS: Record<string, string> = {
   max_tokens: "Max tokens",
@@ -159,7 +83,6 @@ function speedOf(stats: TurnStats): number | undefined {
 export function formatTurnStatsLine(
   stats: TurnStats,
   context: TurnContextUsage | undefined,
-  icons: IconGlyphs,
 ): string {
   const usage = stats.usage;
   const speed = speedOf(stats);
@@ -179,11 +102,11 @@ export function formatTurnStatsLine(
           ...(thought > 0 ? [`${formatTokens(thought)} Think`] : []),
         ].join(" ");
   return [
-    `${icons.time} ${formatDuration(stats.durationMs)}`,
-    ...(speed !== undefined ? [`${icons.speed} ${formatSpeed(speed)}`] : []),
-    ...(tokens !== undefined ? [`${icons.tokens} ${tokens}`] : []),
-    ...(percent !== undefined ? [`${icons.context} ${percent}%`] : []),
-    ...(stats.costUsd !== undefined ? [`${icons.cost} ${formatCost(stats.costUsd)}`] : []),
+    `${ICONS.time} ${formatDuration(stats.durationMs)}`,
+    ...(speed !== undefined ? [`${ICONS.speed} ${formatSpeed(speed)}`] : []),
+    ...(tokens !== undefined ? [`${ICONS.tokens} ${tokens}`] : []),
+    ...(percent !== undefined ? [`${ICONS.context} ${percent}%`] : []),
+    ...(stats.costUsd !== undefined ? [`${ICONS.cost} ${formatCost(stats.costUsd)}`] : []),
     ...(stats.stopReason !== "end_turn"
       ? [STOP_REASON_LABELS[stats.stopReason] ?? stats.stopReason]
       : []),

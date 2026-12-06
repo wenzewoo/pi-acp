@@ -66,14 +66,7 @@ import {
   type ApprovalMode,
 } from "./approvals-config.ts";
 import type { SystemPromptSpec } from "./system-prompt.ts";
-import {
-  formatTurnStatsLine,
-  glyphsFor,
-  resolveIconStyle,
-  type IconGlyphs,
-  turnStatsMeta,
-  type TurnStats,
-} from "./turn-stats.ts";
+import { formatTurnStatsLine, turnStatsMeta, type TurnStats } from "./turn-stats.ts";
 import { resolveAliasedCliModel } from "./model-aliases.ts";
 import {
   assistantStopReasonToAcp,
@@ -174,8 +167,6 @@ export class PiAcpSession {
   private readonly approvedTools = new Set<string>();
   /** Wall-clock start of the current turn, for the stats line. */
   private turnStartedAt: number | undefined;
-  /** Glyphs on the stats line, resolved once from settings and the font list. */
-  private readonly statsIcons: IconGlyphs;
   /** Live subagent sessions, aborted when this session closes. */
   private readonly childSessions = new Set<AgentSession>();
   /** Truncated first-prompt title, kept until the model rewrites it. */
@@ -190,7 +181,6 @@ export class PiAcpSession {
     this.systemPrompt = options.systemPrompt;
     this.scope = new WorkspaceScope(options.cwd);
     this.directoryPlan = options.directoryPlan;
-    this.statsIcons = glyphsFor(resolveIconStyle());
     this.projection = new SessionProjection({
       cwd: options.cwd,
       // A delegated client terminal owns the presentation; the display-terminal
@@ -1009,7 +999,7 @@ export class PiAcpSession {
       sessionUpdate: "agent_message_chunk",
       content: {
         type: "text",
-        text: `\n\n*${formatTurnStatsLine(stats, context, this.statsIcons)}*`,
+        text: `\n\n*${formatTurnStatsLine(stats, context)}*`,
       },
       _meta: piMeta(turnStatsMeta(stats)),
     });

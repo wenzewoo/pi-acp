@@ -155,13 +155,13 @@ Every option also has an environment variable:
 - Sessions: `session/new`, `session/load`, `session/resume`, `session/fork`, `session/list`,
   `session/delete`, `session/close`
 - Full prompt lifecycle, streamed text and thinking, `session/cancel`
-- Turn stats: each settled turn ends with one plain text line appended to the assistant message
-  — ` 6.6s ·  133 tok/s ·  769→42 187.6k Cached ·  19% ·   $0.0021` — behind Nerd Font clock, bolt,
-  exchange, database and dollar glyphs, wrapped in italics. Those glyphs need a Nerd Font, so the
-  adapter checks the local font list at startup and falls back to emoji when none is installed.
-  A cancelled turn or one that hit the token cap names that reason at the end. Speed is output
-  tokens over assistant streaming time only, so tool calls do not dilute it. The same numbers also
-  ride in `_meta.pi` (`durationMs`, `generationMs`, `tokensPerSecond`,
+- Turn stats: each settled turn ends with one italic line appended to the assistant message
+  — ` 5.3s ·  164 tok/s ·  132→301 54.3k Cached ·  5% ·  $0.0021` — clock, bolt, exchange and
+  database Nerd Font glyphs ahead of the numbers, the whole line in italics. Clients need a Nerd Font
+  in their font stack to draw the glyphs; nothing is probed at startup. A cancelled turn or one that
+  hit the token cap names that reason at the end. Speed is output tokens over assistant streaming
+  time only, so tool calls do not dilute it. The same numbers also ride in `_meta.pi`
+  (`durationMs`, `generationMs`, `tokensPerSecond`,
   `tokens{input,output,cachedRead,cachedWrite,thought,total}`,
   `costUsd`, `stopReason`), and a settle-time `usage_update` refreshes the client's own context/cost
   indicator. None of it is written to the session file or sent to the model, and `session/load`

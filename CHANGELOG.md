@@ -12,11 +12,12 @@ updates, so keep the version headings in the `## [x.y.z]` form.
   get the explanation result, since that is a capability gap and not a user decision
 
 - Turn stats: each settled turn ends with one italic line appended to the assistant message
-  — ` 6.6s ·  133 tok/s ·  769→42 187.6k Cached ·  19% ·   $0.0021` — behind Nerd Font clock, bolt,
-  exchange, database and dollar glyphs. Those glyphs need a Nerd Font, so the adapter checks the
-  local font list at startup and falls back to emoji when none is installed. Speed is output tokens
-  over assistant streaming time only, so tool execution does not dilute it. The numbers also ride in
-  `_meta.pi`, and a settle-time `usage_update` refreshes the client's context/cost indicator with the
+  — ` 5.3s ·  164 tok/s ·  132→301 54.3k Cached ·  5% ·  $0.0021` — clock, bolt, exchange,
+  database and dollar Nerd Font glyphs ahead of the numbers, with the whole line in italics. Clients
+  need a Nerd Font in their font stack; nothing is probed at startup. Speed is output tokens over
+  assistant streaming time only, so tool execution does not dilute it. The numbers also ride in
+  `_meta.pi`, and a
+  settle-time `usage_update` refreshes the client's context/cost indicator with the
   session's cumulative cost — the protocol defines that field as cumulative, while the per-message
   `usage_update` used to carry one message's cost. Display-only: nothing is written to the pi session
   file, the model never sees it, and `session/load` does not replay it
