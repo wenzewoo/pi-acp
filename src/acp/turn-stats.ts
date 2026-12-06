@@ -32,6 +32,8 @@ const ICONS = {
   speed: "\uf0e7", // nf-fa-bolt
   tokens: "\uf0ec", // nf-fa-exchange
   context: "\uf1c0", // nf-fa-database
+  cached: "\uf021", // nf-fa-refresh
+  thought: "\uf0eb", // nf-fa-lightbulb_o
   cost: "\uf155", // nf-fa-dollar
 };
 
@@ -98,8 +100,8 @@ export function formatTurnStatsLine(
       ? undefined
       : [
           `${formatTokens(usage.inputTokens)}→${formatTokens(usage.outputTokens)}`,
-          ...(cached > 0 ? [`${formatTokens(cached)} Cached`] : []),
-          ...(thought > 0 ? [`${formatTokens(thought)} Think`] : []),
+          ...(cached > 0 ? [`${ICONS.cached} ${formatTokens(cached)}`] : []),
+          ...(thought > 0 ? [`${ICONS.thought} ${formatTokens(thought)}`] : []),
         ].join(" ");
   return [
     `${ICONS.time} ${formatDuration(stats.durationMs)}`,
