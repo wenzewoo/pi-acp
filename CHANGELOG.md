@@ -5,6 +5,12 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+- Cancelling an `ask` question now ends the turn with `stopReason: "cancelled"` instead of
+  returning "The user cancelled the question" to the model, which used to keep going and could
+  guess or ask again. Dismissing a main-session question cancels that session's turn; dismissing
+  a subagent's question aborts only that child. Clients that cannot ask free-text questions still
+  get the explanation result, since that is a capability gap and not a user decision
+
 - Turn stats: each settled turn ends with one italic line appended to the assistant message
   — ` 6.6s ·  133 tok/s ·  769→42 187.6k Cached ·  19% ·   $0.0021` — behind Nerd Font clock, bolt,
   exchange, database and dollar glyphs. Those glyphs need a Nerd Font, so the adapter checks the

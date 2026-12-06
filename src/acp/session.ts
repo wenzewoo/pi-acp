@@ -349,6 +349,13 @@ export class PiAcpSession {
           conn: this.conn,
           sessionId: () => this._sessionId,
           formElicitation: () => this.features.formElicitation,
+          // Not awaited: `cancel()` waits for the turn to go idle, and the turn is
+          // waiting for this tool call to return.
+          cancelTurn: () => {
+            void this.cancel().catch((error: unknown) =>
+              logDebug(`cancel from ask failed: ${errorMessage(error)}`),
+            );
+          },
         }) as ToolDefinition,
       );
       if (settings.delegation) {

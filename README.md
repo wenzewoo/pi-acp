@@ -277,7 +277,8 @@ Rule fields:
 The `ask` tool lets the model question the user: with `options` it prefers a single-select
 form elicitation and falls back to `request_permission` (buttons are the options); without
 `options` it needs elicitation free text and returns an explanation instead of hanging when
-the client does not support it.
+the client does not support it. Dismissing the prompt is a cancel, not an answer: the turn
+ends with `stopReason: "cancelled"` instead of handing the model a result it could guess past.
 
 ## Limitations
 

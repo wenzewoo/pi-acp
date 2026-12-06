@@ -252,7 +252,8 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 
 `ask` 工具让模型提问：带 `options` 时优先用 form elicitation 的单选，客户端不支持
 时退回 `request_permission`（按钮即选项）；不带 `options` 时只能用 elicitation 的
-自由文本，客户端不支持就直接返回说明，不会挂起等待。
+自由文本，客户端不支持就直接返回说明，不会挂起等待。用户取消（关闭或拒绝）不是回答：
+本轮直接以 `stopReason: "cancelled"` 结束，不再把结果交回模型让它继续猜或重问。
 
 ## 限制
 

@@ -4,6 +4,9 @@
  * Preferred transport is ACP form elicitation. Clients that do not implement it
  * fall back to `session/request_permission` for fixed choices; free-text asks
  * fail fast with an instruction instead of hanging on an unanswered request.
+ *
+ * A dismissed prompt is a cancel, not an answer: the turn ends instead of going
+ * back to the model, which would be free to guess or ask again.
  */
 
 import type {
@@ -21,6 +24,11 @@ export interface AskDeps {
   conn: Pick<AgentSideConnection, "createElicitation" | "requestPermission">;
   sessionId: () => string;
   formElicitation: () => boolean;
+  /**
+   * End the current turn after the user cancels the question. Must return
+   * promptly: awaiting `abort()` here would wait on this tool call returning.
+   */
+  cancelTurn?: () => void;
 }
 
 const CHOICE_PREFIX = "choice-";
@@ -110,7 +118,6 @@ export function createAskTool(deps: AskDeps): ToolDefinition<typeof askParameter
   };
 
   const askFreeText = async (question: string): Promise<string | undefined> => {
-    if (!deps.formElicitation()) return undefined;
     const response = await elicit(question, { answer: { type: "string", title: "Answer" } });
     const value = acceptedContent(response)?.["answer"];
     return typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
@@ -132,20 +139,25 @@ export function createAskTool(deps: AskDeps): ToolDefinition<typeof askParameter
       const options = (params.options ?? [])
         .map((option) => option.trim())
         .filter((option) => option !== "");
+      const cancelled = () => {
+        deps.cancelTurn?.();
+        return textResult("The user cancelled the question.", { cancelled: true });
+      };
       try {
         if (options.length === 0) {
+          if (!deps.formElicitation())
+            return textResult(
+              "The client cannot ask free-text questions. Ask the user directly in your reply, or pass options to offer a fixed choice.",
+            );
           const answer = await askFreeText(params.question);
-          if (answer !== undefined) return textResult(`User answered: ${answer}`, { answer });
-          return textResult(
-            "The client cannot ask free-text questions. Ask the user directly in your reply, or pass options to offer a fixed choice.",
-          );
+          if (answer === undefined) return cancelled();
+          return textResult(`User answered: ${answer}`, { answer });
         }
         if (options.length > MAX_OPTIONS) {
           return textResult(`At most ${MAX_OPTIONS} options are allowed, got ${options.length}.`);
         }
         const answer = await choose(params.question, options);
-        if (answer === undefined)
-          return textResult("The user cancelled the question.", { cancelled: true });
+        if (answer === undefined) return cancelled();
         return textResult(`User answered: ${answer}`, { answer });
       } catch (error: unknown) {
         return textResult(`Question failed: ${errorMessage(error)}`);

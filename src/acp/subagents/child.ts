@@ -221,11 +221,22 @@ export async function runSubagent(options: SubagentRunOptions): Promise<Subagent
     model = resolved.model;
   }
 
+  // Assigned right after creation; the ask tool only runs once the child exists.
+  let session: AgentSession | undefined;
   const customTools: ToolDefinition[] = [
     createAskTool({
       conn,
       sessionId: () => clientSessionId,
       formElicitation: () => features.formElicitation,
+      // Not awaited: `abort()` waits for the child to go idle, and the child is
+      // waiting for this tool call to return.
+      cancelTurn: () => {
+        void session
+          ?.abort()
+          .catch((error: unknown) =>
+            logDebug(`subagent ask cancel failed: ${errorMessage(error)}`),
+          );
+      },
     }) as ToolDefinition,
   ];
 
@@ -241,6 +252,7 @@ export async function runSubagent(options: SubagentRunOptions): Promise<Subagent
     ...(tools !== undefined ? { tools } : {}),
   });
   const child = created.session;
+  session = child;
   options.onChild(child);
 
   const projection = new SessionProjection({
