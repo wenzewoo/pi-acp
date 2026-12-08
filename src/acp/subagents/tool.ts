@@ -5,10 +5,11 @@
  * parallel; each child is announced separately, so a client that supports
  * subagent sessions (Zed) shows one card per child with its own title.
  *
- * The tool is registered for every session; whether the children are exposed as
- * ACP subagent sessions depends on `clientCapabilities.subagents`. Without it the
- * children still run and their answers come back as the tool result, so the
- * feature does not disappear on clients that do not understand child sessions.
+ * The tool is registered only when at least one agent is defined for the session's
+ * scope, because with no agents every call would fail. Whether the children are exposed
+ * as ACP subagent sessions depends on `clientCapabilities.subagents`. Without it the
+ * children still run and their answers come back as the tool result, so the feature does
+ * not disappear on clients that do not understand child sessions.
  *
  * Project-local agents (`.pi/agents`) are repo-controlled prompts, so they are
  * only offered for a trusted project.
@@ -176,9 +177,9 @@ export function createSubagentTool(
   deps: SubagentToolDeps,
 ): ToolDefinition<typeof subagentParameters> {
   const scope: AgentScope = deps.trusted ? "both" : "user";
-  // Discovered per call, not once per session: adding or editing an agent file must
-  // apply to the next call without a restart. The description below is a snapshot
-  // taken when the tool is registered, so the model still sees a starting point.
+  // Discovered per call, not once per session: editing an agent file applies to the next
+  // call without a restart. The description below is a snapshot taken when the tool is
+  // registered, and registering at all requires at least one agent to exist by then.
   const discover = () => discoverSubagents({ cwd: deps.cwd, agentDir: deps.agentDir, scope });
   const discovered = discover();
 

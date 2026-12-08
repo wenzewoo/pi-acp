@@ -365,7 +365,13 @@ export class PiAcpSession {
           }),
         );
       }
-      if (settings.subagents) {
+      // A tool with no agents to hand work to can never succeed, so it is not registered
+      // at all. The list is a registration-time snapshot: an agent file added later shows
+      // up in `/subagent:<name>` only after a new session.
+      const subagentAgents = settings.subagents
+        ? discoverSubagents({ cwd, agentDir: dir, scope: trusted ? "both" : "user" }).agents
+        : [];
+      if (subagentAgents.length > 0) {
         customTools.push(
           createSubagentTool({
             conn: this.conn,

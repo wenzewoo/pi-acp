@@ -198,8 +198,9 @@ src/acp/theme.ts              shared `ctx.ui.theme` stub (extracted from session
 
 Changes to the existing files:
 
-- `src/acp/session.ts` — registers `subagent` when `settings.subagents` is on, keeps a
-  `Set<AgentSession>` of live children and aborts them in `close()`.
+- `src/acp/session.ts` — registers `subagent` when `settings.subagents` is on **and** at
+  least one agent is defined for the session's scope (with none, every call would fail), keeps
+  a `Set<AgentSession>` of live children and aborts them in `close()`.
 - `src/settings.ts` — `--no-subagents` / `PI_ACP_SUBAGENTS=0`, default on.
 - `src/acp/agent.ts` — unchanged; `features.subagents` was already captured at
   `initialize` and is now consumed.
