@@ -24,14 +24,14 @@ points the npm package ships.
 | `src/acp/` | Protocol agent, sessions, translation, approvals, plans |
 | `src/pi/` | Pi SDK resolution and host glue |
 | `bin/pi-acp` | Standalone launcher installed as `pi-acp` |
-| `install.sh` | Installer and uninstaller |
+| `install-dev.sh` | Development installer and uninstaller |
 
 ## Before opening a pull request
 
 ```bash
 npm test        # typecheck + format check + build
-shellcheck install.sh bin/pi-acp
-./install.sh --dry-run --dir /tmp/pi-acp --prefix /tmp/prefix
+shellcheck install-dev.sh bin/pi-acp
+./install-dev.sh --dry-run --prefix /tmp/prefix
 ```
 
 Format with `npm run format`. Do not commit `dist/` or `node_modules/`.

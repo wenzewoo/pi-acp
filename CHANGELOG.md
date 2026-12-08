@@ -5,6 +5,12 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+- The installer is now `install-dev.sh` and no longer clones or updates the repository: it
+  installs the checkout it lives in, from source. Clone to `~/.pi/agent/extensions/pi-acp` first,
+  then run the script. It installs the build toolchain and runs `npm run build`, so the launcher
+  can load `dist/`. `--dir`, `--ref` and `--purge` are gone; `--uninstall` removes only the
+  launcher, and updating is `git pull` followed by re-running the script
+
 - Cancelling an `ask` question now ends the turn with `stopReason: "cancelled"` instead of
   returning "The user cancelled the question" to the model, which used to keep going and could
   guess or ask again. Dismissing a main-session question cancels that session's turn; dismissing

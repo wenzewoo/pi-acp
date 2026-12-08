@@ -1,30 +1,23 @@
 #!/bin/sh
-# pi-acp installer.
+# pi-acp development installer.
 #
-# Installs the standalone `pi-acp` launcher. It does not wrap or replace the
-# `pi` command: `pi-acp` loads the Pi SDK from your installation and serves
-# Agent Client Protocol on stdio.
-#
-# The npm package is prepared but not published yet; this script is the install
-# path until it is.
+# Installs the checkout this script lives in: it installs the dependencies (build
+# toolchain included), builds dist/, and writes the standalone `pi-acp` launcher.
+# It does not wrap or replace the `pi` command.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
-#   ./install.sh --uninstall
+#   ./install-dev.sh
+#   ./install-dev.sh --uninstall
 
 set -eu
 
-REPO_URL="https://github.com/wenzewoo/pi-acp.git"
 PACKAGE_NAME="@wenzewoo/pi-acp"
 GITHUB_REPO="github.com/wenzewoo/pi-acp"
 
-REF=main
 PREFIX=${PREFIX:-$HOME/.local}
-DATA_DIR=${XDG_DATA_HOME:-$HOME/.local/share}
-PLUGIN_DIR=${PI_ACP_DIR:-$DATA_DIR/pi-acp}
-AGENT_DIR=${PI_AGENT_DIR:-}
+PLUGIN_DIR=
+AGENT_DIR=${PI_AGENT_DIR:-$HOME/.pi/agent}
 UNINSTALL=0
-PURGE=0
 DRY_RUN=0
 INSTALL_PI=${PI_ACP_INSTALL_PI:-1}
 PI_INSTALL_URL=${PI_INSTALL_URL:-https://pi.dev/install.sh}
@@ -37,12 +30,10 @@ usage() {
   cat <<EOF
 Install pi-acp, the standalone Agent Client Protocol server for Pi.
 
-The npm package @wenzewoo/pi-acp is not published yet; this script is the install
-path until it is.
+This is the development installer: it installs the checkout this script lives in,
+including the build toolchain, and builds dist/.
 
 Options:
-  --ref <ref>             Git ref to install (default: main)
-  --dir <path>            Install directory (default: $PLUGIN_DIR)
   --prefix <path>         Where the pi-acp launcher goes (default: ~/.local)
   --agent-dir <path>      Pi config dir the launcher should use
   --with-pi               Install Pi with the official installer when it is missing (default)
@@ -50,14 +41,15 @@ Options:
   --configure-zed         Add the Pi Agent entry to Zed's settings.json without asking
   --no-configure          Do not ask, do not touch any client configuration
   --zed-settings <path>   Zed settings file to consider (default: ~/.config/zed/settings.json)
-  --uninstall             Remove the launcher (and the install dir with --purge)
-  --purge                 With --uninstall, also remove the install directory
+  --uninstall             Remove the launcher; the checkout itself is left alone
   --dry-run               Print what would happen and exit
   --windows-steps         Print the manual Windows steps and exit
   -h, --help              Show this message
 
-The install directory defaults to \$XDG_DATA_HOME/pi-acp (or ~/.local/share/pi-acp).
-It is a standalone tool, not a Pi extension: nothing is added to Pi's extensions.
+Clone the repository to \$HOME/.pi/agent/extensions/pi-acp and run this script from
+there. That location lets bin/pi-acp find the Pi config directory on its own. The
+checkout lives under Pi's extensions directory, but pi-acp is still a standalone
+tool, not a Pi extension: Pi does not load it.
 
 Pi itself is a peer dependency the launcher loads. When no Pi installation is
 found, this script runs the official installer from $PI_INSTALL_URL unless
@@ -92,13 +84,23 @@ check_node() {
   fi
 }
 
-check_git() {
-  command -v git >/dev/null 2>&1 || die "git is required"
+# The checkout is the script itself, so resolve its directory once: symlinked
+# installs still point at the sources, not at the link.
+resolve_plugin_dir() {
+  script=$0
+  while [ -L "$script" ]; do
+    link=$(readlink "$script") || die "cannot read the symlink $script"
+    case $link in
+      /*) script=$link ;;
+      *) script=$(dirname -- "$script")/$link ;;
+    esac
+  done
+  PLUGIN_DIR=$(CDPATH= cd -- "$(dirname -- "$script")" && pwd)
 }
 
-# Ask a yes/no question on the controlling terminal. `curl … | sh` makes stdin the
-# script itself, so the prompt and the answer both use /dev/tty; without one this
-# returns "no" and the caller falls back to printing instructions.
+# Ask a yes/no question on the controlling terminal. Prompts use /dev/tty so the
+# script still works when stdin is not a terminal; without a terminal this returns
+# "no" and the caller falls back to printing instructions.
 ask_yes_no() {
   _question=$1
   if ! (: <>/dev/tty) 2>/dev/null; then
@@ -118,7 +120,7 @@ ask_yes_no() {
 
 pi_present() {
   command -v pi >/dev/null 2>&1 && return 0
-  [ -x "${AGENT_DIR:-$HOME/.pi/agent}/bin/pi" ] && return 0
+  [ -x "$AGENT_DIR/bin/pi" ] && return 0
   return 1
 }
 
@@ -169,36 +171,12 @@ installed_version() {
   fi
 }
 
-plugin_name() {
-  [ -f "$1/package.json" ] || return 1
-  sed -n 's/^[[:space:]]*"name":[[:space:]]*"\([^"]*\)".*/\1/p' "$1/package.json" | head -n 1
-}
-
-install_from_git() {
-  check_git
-  if [ -d "$PLUGIN_DIR/.git" ]; then
-    say "Updating $PLUGIN_DIR (git, ref $REF)"
-    run git -C "$PLUGIN_DIR" fetch --depth 1 origin "$REF"
-    run git -C "$PLUGIN_DIR" checkout --force FETCH_HEAD
-    return 0
-  fi
-  if [ "$(plugin_name "$PLUGIN_DIR" || true)" = "$PACKAGE_NAME" ]; then
-    say "Using the existing plugin at $PLUGIN_DIR (not a git checkout; update it with git)"
-    return 0
-  fi
-  if [ -e "$PLUGIN_DIR" ] && [ -n "$(ls -A "$PLUGIN_DIR" 2>/dev/null)" ]; then
-    die "$PLUGIN_DIR exists and is not a pi-acp checkout; move it away or use --dir"
-  fi
-  say "Cloning $REPO_URL into $PLUGIN_DIR"
-  run mkdir -p "$(dirname "$PLUGIN_DIR")"
-  run git clone --depth 1 --branch "$REF" "$REPO_URL" "$PLUGIN_DIR"
-}
-
 install_dependencies() {
-  [ -f "$PLUGIN_DIR/package.json" ] || return 0
   command -v npm >/dev/null 2>&1 || die "npm is required to install dependencies"
-  say "Installing runtime dependencies"
-  run npm install --omit=dev --ignore-scripts --no-audit --no-fund --prefix "$PLUGIN_DIR"
+  say "Installing dependencies (development ones included)"
+  run npm install --ignore-scripts --no-audit --no-fund --prefix "$PLUGIN_DIR"
+  say "Building dist/"
+  run npm --prefix "$PLUGIN_DIR" run build
 }
 
 # This installer is a POSIX shell script. Windows gets the same result from a few
@@ -217,8 +195,8 @@ PowerShell:
   npm install -g @earendil-works/pi-coding-agent@^1
 
   # 3. pi-acp
-  git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi-acp"
-  cd "$env:USERPROFILE\.pi-acp"
+  git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi\agent\extensions\pi-acp"
+  cd "$env:USERPROFILE\.pi\agent\extensions\pi-acp"
   npm install
   npm run build
 
@@ -229,13 +207,13 @@ PowerShell:
   #      "Pi Agent": {
   #        "type": "custom",
   #        "command": "node",
-  #        "args": ["C:\\Users\\<you>\\.pi-acp\\dist\\bin.js"],
+  #        "args": ["C:\\Users\\<you>\\.pi\\agent\\extensions\\pi-acp\\dist\\bin.js"],
   #        "env": {}
   #      }
   #    }
 
   # 5. Sign in once (the pi-acp launcher is a shell script, so call node directly)
-  node "$env:USERPROFILE\.pi-acp\dist\bin.js" --terminal-login
+  node "$env:USERPROFILE\.pi\agent\extensions\pi-acp\dist\bin.js" --terminal-login
 
 Updating: git pull, then npm install and npm run build in the checkout.
 Removing: delete the checkout and the "Pi Agent" entry from settings.json;
@@ -437,9 +415,6 @@ NODE
 
 write_launcher() {
   bin_dir=$PREFIX/bin
-  if [ -z "$AGENT_DIR" ]; then
-    AGENT_DIR=$HOME/.pi/agent
-  fi
   launcher=$bin_dir/pi-acp
   run mkdir -p "$bin_dir"
 
@@ -450,7 +425,7 @@ write_launcher() {
 
   cat >"$launcher" <<EOF
 #!/bin/sh
-# pi-acp launcher, generated by pi-acp. Remove with: install.sh --uninstall
+# pi-acp launcher, generated by pi-acp. Remove with: install-dev.sh --uninstall
 PI_AGENT_DIR='$AGENT_DIR'
 export PI_AGENT_DIR
 exec sh '$PLUGIN_DIR/bin/pi-acp' "\$@"
@@ -511,27 +486,14 @@ uninstall() {
   run rm -f "$launcher"
   say "Removed $launcher"
   say "If you no longer use it, remove the \"Pi Agent\" entry from your Zed settings.json"
-  if [ "$PURGE" -eq 1 ]; then
-    case $PLUGIN_DIR in
-      "" | / | "$HOME") die "refusing to purge $PLUGIN_DIR" ;;
-    esac
-    run rm -rf "$PLUGIN_DIR"
-    say "Removed $PLUGIN_DIR"
-  fi
+  say "The checkout at $PLUGIN_DIR is left alone; delete it yourself when you do not need it"
 }
+
+# Resolved before the option loop so --help and --uninstall know the checkout.
+resolve_plugin_dir
 
 while [ $# -gt 0 ]; do
   case $1 in
-    --ref)
-      [ $# -ge 2 ] || die "--ref requires a value"
-      REF=$2
-      shift 2
-      ;;
-    --dir)
-      [ $# -ge 2 ] || die "--dir requires a value"
-      PLUGIN_DIR=$2
-      shift 2
-      ;;
     --prefix)
       [ $# -ge 2 ] || die "--prefix requires a value"
       PREFIX=$2
@@ -565,10 +527,6 @@ while [ $# -gt 0 ]; do
       ;;
     --uninstall)
       UNINSTALL=1
-      shift
-      ;;
-    --purge)
-      PURGE=1
       shift
       ;;
     --dry-run)
@@ -608,11 +566,8 @@ if [ "$UNINSTALL" -eq 1 ]; then
   exit 0
 fi
 
-install_from_git
-if [ "$DRY_RUN" -eq 0 ]; then
-  [ -f "$PLUGIN_DIR/package.json" ] || die "plugin not found at $PLUGIN_DIR"
-  install_dependencies
-fi
+[ -f "$PLUGIN_DIR/package.json" ] || die "no package.json in $PLUGIN_DIR; run install-dev.sh from its checkout"
+install_dependencies
 
 version=$(installed_version)
 say "Installed ${PACKAGE_NAME} ${version:-unknown} at $PLUGIN_DIR"

@@ -19,30 +19,33 @@ all rendered natively.
 
 ## Install
 
+> **Transitional install path.** `@wenzewoo/pi-acp` is not published yet, so there is no npm
+> one-liner and no prebuilt package. `install-dev.sh` downloads the source, installs the build
+> toolchain, and builds `dist/` on your machine. Once the package is published,
+> `npm install -g @wenzewoo/pi-acp` becomes the normal install path.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/wenzewoo/pi-acp/main/install.sh | sh
+git clone --depth 1 https://github.com/wenzewoo/pi-acp.git ~/.pi/agent/extensions/pi-acp
+~/.pi/agent/extensions/pi-acp/install-dev.sh
 ```
 
-The installer verifies Node, clones the adapter into `$XDG_DATA_HOME/pi-acp`
-(default `~/.local/share/pi-acp`), installs its runtime dependencies, and puts `pi-acp` in
-`~/.local/bin`. When no Pi installation is found it runs the official installer from
-`https://pi.dev/install.sh` (no TTY needed — it continues with its defaults); pass `--no-pi` to
-skip that step and install Pi yourself. It never wraps or replaces the `pi` command, and it is not a Pi extension:
-nothing is added to Pi's `extensions` directory.
+The installer works on the checkout it lives in: it verifies Node, installs the dependencies
+including the build toolchain, builds `dist/`, and puts `pi-acp` in `~/.local/bin`. It never
+clones or updates anything, and it never wraps or replaces the `pi` command. When no Pi
+installation is found it runs the official installer from `https://pi.dev/install.sh` (no TTY
+needed — it continues with its defaults); pass `--no-pi` to skip that step and install Pi
+yourself. The checkout lives under `extensions/`, but pi-acp is not a Pi extension: Pi does not
+load it.
 
 `pi-acp` needs Node >= 22.19 and a Pi installation. A Pi installed by the official installer
 (`~/.local/bin/pi` → `~/.pi/agent/install/releases/<version>/`) is detected automatically, as is
 one in your project's `node_modules` or on `PATH`. `--pi-package-dir` (or
 `PI_ACP_PI_PACKAGE_DIR`) points it at a specific installation.
 
-> **npm is not used yet.** The package metadata is ready, but `@wenzewoo/pi-acp` is not
-> published: `npm install -g @wenzewoo/pi-acp` will become the primary install path once the
-> command has settled. Until then, use the installer above.
-
-`install.sh --uninstall` removes the launcher; add `--purge` to remove the checkout too. It never
-removes Pi itself.
-`--dir <path>` installs somewhere else, `--prefix <path>` moves the launcher out of
-`~/.local/bin`, and `--agent-dir <path>` points it at a different Pi config directory.
+`install-dev.sh --uninstall` removes only the launcher; the checkout stays where it is. Neither
+`--uninstall` nor anything else removes Pi itself.
+`--prefix <path>` moves the launcher out of `~/.local/bin`, and `--agent-dir <path>` points it at a
+different Pi config directory. Updating is `git pull` followed by running the script again.
 
 The installer also offers to register the agent for you: when it finds Zed's `settings.json`
 (`~/.config/zed/settings.json`, or `--zed-settings <path>`) it asks first, then adds a `Pi Agent`
@@ -54,15 +57,15 @@ printed instead.
 
 ### Windows
 
-`install.sh` is a POSIX shell script for **macOS and Linux**; it exits with instructions on Windows
-(Git Bash, MSYS and Cygwin included). `./install.sh --windows-steps` prints the same page anywhere.
-On Windows, in PowerShell:
+`install-dev.sh` is a POSIX shell script for **macOS and Linux**; it exits with instructions on
+Windows (Git Bash, MSYS and Cygwin included). `./install-dev.sh --windows-steps` prints the same
+page anywhere. On Windows, in PowerShell:
 
 ```powershell
 winget install OpenJS.NodeJS.LTS                                  # Node >= 22.19
 npm install -g @earendil-works/pi-coding-agent@^1                  # Pi (pi.dev's installer is POSIX)
-git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi-acp"
-cd "$env:USERPROFILE\.pi-acp"
+git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi\agent\extensions\pi-acp"
+cd "$env:USERPROFILE\.pi\agent\extensions\pi-acp"
 npm install
 npm run build
 ```
@@ -76,16 +79,16 @@ script, so point Zed at `node` running the built entry point:
     "Pi Agent": {
       "type": "custom",
       "command": "node",
-      "args": ["C:\\Users\\<you>\\.pi-acp\\dist\\bin.js"],
+      "args": ["C:\\Users\\<you>\\.pi\\agent\\extensions\\pi-acp\\dist\\bin.js"],
       "env": {}
     }
   }
 }
 ```
 
-Sign in once with `node "$env:USERPROFILE\.pi-acp\dist\bin.js" --terminal-login`. Updating is
-`git pull` followed by `npm install` and `npm run build`; removing is deleting the checkout and the
-`Pi Agent` entry. Under WSL, run this installer inside WSL instead and set Zed's `command` to `wsl`
+Sign in once with `node "$env:USERPROFILE\.pi\agent\extensions\pi-acp\dist\bin.js" --terminal-login`.
+Updating is `git pull` followed by `npm install` and `npm run build`; removing is deleting the
+checkout and the `Pi Agent` entry. Under WSL, run this installer inside WSL instead and set Zed's `command` to `wsl`
 with args `["-e", "pi-acp"]`.
 
 ## Quick start
@@ -296,7 +299,7 @@ ends with `stopReason: "cancelled"` instead of handing the model a result it cou
 npm install
 npm run typecheck
 npm run build
-./install.sh --help
+./install-dev.sh --help
 ```
 
 Run the launcher directly while debugging:
