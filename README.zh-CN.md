@@ -165,8 +165,9 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
   - 审批：默认在 `bash`/`write`/`edit`/`powershell` 执行前发 `session/request_permission`，
     客户端渲染成原生允许/拒绝；`write`/`edit` 的询问带上该调用将要写入的 diff；
     `--no-approvals` 或 `PI_ACP_APPROVALS=0` 关闭
-  - `ask` 工具：模型可向用户提问，有选项走 elicitation 表单（客户端不支持则退到
-    `request_permission`），无选项要求自由文本
+  - `ask` 工具：模型可向用户提问，有选项走 elicitation 表单，表单另带一个自由填写字段
+    （填写内容优先于选中项）；客户端不支持表单则退到 `request_permission`，按钮末尾追加
+    「Other (type your own answer)」，选中后模型会改问无选项的自由文本；无选项要求自由文本
 - 会话配置：模型、thinking、审批策略
 - 会话标题：首条用户消息先给出截断后的占位标题，首轮结束后再用会话模型发一次小请求，
   改写成 3-6 个词的摘要；两者都通过 `session_info_update` 发出并写入 Pi 会话名，`session/load`

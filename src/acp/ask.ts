@@ -5,6 +5,10 @@
  * fall back to `session/request_permission` for fixed choices; free-text asks
  * fail fast with an instruction instead of hanging on an unanswered request.
  *
+ * Fixed choices are never a closed set: the form adds a text field next to the
+ * options, and the permission fallback adds an "Other" button that tells the
+ * model to re-ask for free text.
+ *
  * A dismissed prompt is a cancel, not an answer: the turn ends instead of going
  * back to the model, which would be free to guess or ask again.
  */
@@ -33,7 +37,13 @@ export interface AskDeps {
 
 const CHOICE_PREFIX = "choice-";
 const OTHER_OPTION = "other";
+const OTHER_LABEL = "Other (type your own answer)";
 const MAX_OPTIONS = 8;
+
+type ChoiceResult =
+  | { type: "answer"; answer: string }
+  | { type: "typed-unsupported" }
+  | { type: "cancelled" };
 
 const askParameters = Type.Object({
   question: Type.String({ description: "Question to show the user" }),
@@ -66,41 +76,27 @@ export function createAskTool(deps: AskDeps): ToolDefinition<typeof askParameter
   const elicit = (
     message: string,
     properties: Record<string, ElicitationPropertySchema>,
+    required: string[] = Object.keys(properties),
   ): Promise<CreateElicitationResponse> => {
     const request: CreateElicitationRequest = {
       mode: "form",
       sessionId: deps.sessionId(),
       message,
-      requestedSchema: { type: "object", properties, required: Object.keys(properties) },
+      requestedSchema: { type: "object", properties, required },
     };
     return deps.conn.createElicitation(request);
   };
 
-  const choose = async (
+  const chooseByPermission = async (
     question: string,
     options: readonly string[],
-  ): Promise<string | undefined> => {
-    if (deps.formElicitation()) {
-      const response = await elicit(question, {
-        choice: {
-          type: "string",
-          // No title: the client already shows `message` as the prompt; repeating the
-          // question as a field label renders it twice.
-          oneOf: options.map((option, index) => ({
-            const: `${CHOICE_PREFIX}${index}`,
-            title: option,
-          })),
-        },
-      });
-      const value = acceptedContent(response)?.["choice"];
-      if (typeof value !== "string" || !value.startsWith(CHOICE_PREFIX)) return undefined;
-      return options[Number(value.slice(CHOICE_PREFIX.length))];
-    }
+  ): Promise<ChoiceResult> => {
     const permissionOptions: PermissionOption[] = options.map((name, index) => ({
       optionId: `${CHOICE_PREFIX}${index}`,
       name,
       kind: "allow_once",
     }));
+    permissionOptions.push({ optionId: OTHER_OPTION, name: OTHER_LABEL, kind: "allow_once" });
     const response = await deps.conn.requestPermission({
       sessionId: deps.sessionId(),
       toolCall: {
@@ -112,9 +108,46 @@ export function createAskTool(deps: AskDeps): ToolDefinition<typeof askParameter
       options: permissionOptions,
     });
     const outcome = response.outcome;
-    if (outcome.outcome !== "selected") return undefined;
-    const index = Number(outcome.optionId.replace(CHOICE_PREFIX, ""));
-    return Number.isInteger(index) ? options[index] : undefined;
+    if (outcome.outcome !== "selected") return { type: "cancelled" };
+    // Buttons cannot carry typed input; the model re-asks for free text instead.
+    if (outcome.optionId === OTHER_OPTION) return { type: "typed-unsupported" };
+    const option = options[Number(outcome.optionId.slice(CHOICE_PREFIX.length))];
+    return option === undefined ? { type: "cancelled" } : { type: "answer", answer: option };
+  };
+
+  const choose = async (question: string, options: readonly string[]): Promise<ChoiceResult> => {
+    if (!deps.formElicitation()) return chooseByPermission(question, options);
+    const response = await elicit(
+      question,
+      {
+        choice: {
+          type: "string",
+          // No title: the client already shows `message` as the prompt; repeating the
+          // question as a field label renders it twice.
+          oneOf: [
+            ...options.map((option, index) => ({
+              const: `${CHOICE_PREFIX}${index}`,
+              title: option,
+            })),
+            { const: OTHER_OPTION, title: OTHER_LABEL },
+          ],
+        },
+        custom: {
+          type: "string",
+          title: "Your own answer",
+          description: "Fill this in to answer in your own words; it overrides the choice above.",
+        },
+      },
+      ["choice"],
+    );
+    const content = acceptedContent(response);
+    const custom = content?.["custom"];
+    if (typeof custom === "string" && custom.trim() !== "")
+      return { type: "answer", answer: custom.trim() };
+    const value = content?.["choice"];
+    if (typeof value !== "string" || !value.startsWith(CHOICE_PREFIX)) return { type: "cancelled" };
+    const option = options[Number(value.slice(CHOICE_PREFIX.length))];
+    return option === undefined ? { type: "cancelled" } : { type: "answer", answer: option };
   };
 
   const askFreeText = async (question: string): Promise<string | undefined> => {
@@ -127,11 +160,12 @@ export function createAskTool(deps: AskDeps): ToolDefinition<typeof askParameter
     name: "ask",
     label: "Ask",
     description:
-      "Ask the user a question and wait for the answer. Pass options for a fixed choice, or omit them to request free text.",
+      "Ask the user a question and wait for the answer. Pass options to offer fixed choices; the user can still type an answer of their own. Omit options to ask for free text only.",
     promptSnippet: "Ask the user a question and wait for the answer",
     promptGuidelines: [
       "Use ask when a decision or missing detail blocks progress; do not guess.",
-      "Pass options when the answer is one of a few choices; omit options for free text.",
+      "Pass options when the answer is one of a few choices; the user may still type their own answer, so do not treat the options as exhaustive.",
+      "Omit options only when no fixed choices make sense.",
       "Do not use ask for approval to run a command; the client already prompts for that.",
     ],
     parameters: askParameters,
@@ -156,9 +190,13 @@ export function createAskTool(deps: AskDeps): ToolDefinition<typeof askParameter
         if (options.length > MAX_OPTIONS) {
           return textResult(`At most ${MAX_OPTIONS} options are allowed, got ${options.length}.`);
         }
-        const answer = await choose(params.question, options);
-        if (answer === undefined) return cancelled();
-        return textResult(`User answered: ${answer}`, { answer });
+        const result = await choose(params.question, options);
+        if (result.type === "typed-unsupported")
+          return textResult(
+            "The client cannot collect a typed answer in a fixed-choice prompt. Ask the user again with ask and no options to request free text.",
+          );
+        if (result.type === "cancelled") return cancelled();
+        return textResult(`User answered: ${result.answer}`, { answer: result.answer });
       } catch (error: unknown) {
         return textResult(`Question failed: ${errorMessage(error)}`);
       }

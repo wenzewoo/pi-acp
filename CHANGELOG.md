@@ -5,6 +5,11 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+- `ask` with `options` no longer offers a closed choice: the elicitation form now carries a
+  "Your own answer" text field next to the options, and typed text wins over the selection. The
+  `request_permission` fallback gains an "Other (type your own answer)" button that returns an
+  instruction to re-ask without options, since buttons cannot carry typed input
+
 - The installer is now `install-dev.sh` and no longer clones or updates the repository: it
   installs the checkout it lives in, from source. Clone to `~/.pi/agent/extensions/pi-acp` first,
   then run the script. It installs the build toolchain and runs `npm run build`, so the launcher

@@ -276,11 +276,14 @@ Rule fields:
 - `--no-approvals` / `PI_ACP_APPROVALS=0` disables approvals and ignores the policy file.
 - The plugin never writes this file; "Always allow" lives in session memory only.
 
-The `ask` tool lets the model question the user: with `options` it prefers a single-select
-form elicitation and falls back to `request_permission` (buttons are the options); without
-`options` it needs elicitation free text and returns an explanation instead of hanging when
-the client does not support it. Dismissing the prompt is a cancel, not an answer: the turn
-ends with `stopReason: "cancelled"` instead of handing the model a result it could guess past.
+The `ask` tool lets the model question the user. With `options` it prefers a single-select
+form elicitation plus a "Your own answer" text field, so the options are a shortcut rather
+than a closed set, and falls back to `request_permission` (buttons are the options plus
+"Other (type your own answer)", which returns an instruction to re-ask without options).
+Without `options` it needs elicitation free text and returns an explanation instead of
+hanging when the client does not support it. Dismissing the prompt is a cancel, not an
+answer: the turn ends with `stopReason: "cancelled"` instead of handing the model a result it
+could guess past.
 
 ## Limitations
 
