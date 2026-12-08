@@ -159,16 +159,15 @@ Every option also has an environment variable:
   `session/delete`, `session/close`
 - Full prompt lifecycle, streamed text and thinking, `session/cancel`
 - Turn stats: each settled turn ends with one italic line appended to the assistant message
-  — ` 5.3s ·  164 tok/s ·  132→301  54.3k  812 ·  5% ·  $0.0021` — clock, bolt, exchange, refresh,
-  lightbulb, database and dollar Nerd Font glyphs, so cached and thought tokens need no words. The
-  whole line is in italics. Clients need a Nerd Font in their font stack to draw the glyphs; nothing
-  is probed at startup. A cancelled turn or one that hit the token cap names that reason at the end.
-  Speed is output tokens over assistant streaming time only, so tool calls do not dilute it. The same
-  numbers also ride in `_meta.pi` (`durationMs`, `generationMs`, `tokensPerSecond`,
-  `tokens{input,output,cachedRead,cachedWrite,thought,total}`,
-  `costUsd`, `stopReason`), and a settle-time `usage_update` refreshes the client's own context/cost
-  indicator. None of it is written to the session file or sent to the model, and `session/load`
-  does not replay it
+  — ` 5.3s ·  164 tok/s ·  132→301  54.3k ·  5% ·  $0.0021` — clock, bolt, exchange, refresh,
+  database and dollar Nerd Font glyphs, so cached tokens need no words. The whole line is in
+  italics. Clients need a Nerd Font in their font stack to draw the glyphs; nothing is probed at
+  startup. Speed is output tokens over assistant streaming time only, so tool calls do not dilute
+  it. Thought tokens and the stop reason stay out of the line and only ride in `_meta.pi`
+  (`durationMs`, `generationMs`, `tokensPerSecond`,
+  `tokens{input,output,cachedRead,cachedWrite,thought,total}`, `costUsd`, `stopReason`); a
+  settle-time `usage_update` refreshes the client's own context/cost indicator. None of it is
+  written to the session file or sent to the model, and `session/load` does not replay it
 - Tool calls: ACP kinds, titles, file locations, structured diffs, image results, execution output;
 a card title drops a leading `cd <session cwd> &&` (or `;` in PowerShell), shows a file inside the
 session relative to it, names the directory a search covers and the path argument of an MCP or

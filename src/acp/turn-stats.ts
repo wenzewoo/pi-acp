@@ -33,15 +33,7 @@ const ICONS = {
   tokens: "\uf0ec", // nf-fa-exchange
   context: "\uf1c0", // nf-fa-database
   cached: "\uf021", // nf-fa-refresh
-  thought: "\uf0eb", // nf-fa-lightbulb_o
   cost: "\uf155", // nf-fa-dollar
-};
-
-const STOP_REASON_LABELS: Record<string, string> = {
-  max_tokens: "Max tokens",
-  max_turn_requests: "Max turn requests",
-  refusal: "Refusal",
-  cancelled: "Cancelled",
 };
 
 const trim = (value: number): string => {
@@ -63,15 +55,15 @@ function formatDuration(ms: number): string {
   return seconds === 0 ? `${minutes}m` : `${minutes}m${`${seconds}`.padStart(2, "0")}s`;
 }
 
-/** Output tokens per second, rounded to one decimal below 100 tok/s. */
-function formatSpeed(tokensPerSecond: number): string {
-  return `${tokensPerSecond >= 100 ? Math.round(tokensPerSecond) : trim(tokensPerSecond)} tok/s`;
-}
-
 function formatCost(usd: number): string {
   if (usd <= 0) return "$0";
   if (usd < 0.0001) return "<$0.0001";
   return `$${usd.toFixed(4)}`;
+}
+
+/** Output tokens per second, rounded to one decimal below 100 tok/s. */
+function formatSpeed(tokensPerSecond: number): string {
+  return `${tokensPerSecond >= 100 ? Math.round(tokensPerSecond) : trim(tokensPerSecond)} tok/s`;
 }
 
 function speedOf(stats: TurnStats): number | undefined {
@@ -90,7 +82,6 @@ export function formatTurnStatsLine(
   const speed = speedOf(stats);
   const cached =
     usage !== undefined ? (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0) : 0;
-  const thought = usage?.thoughtTokens ?? 0;
   const percent =
     context !== undefined && context.tokens !== null && context.contextWindow > 0
       ? Math.round((context.tokens / context.contextWindow) * 100)
@@ -99,19 +90,15 @@ export function formatTurnStatsLine(
     usage === undefined
       ? undefined
       : [
-          `${formatTokens(usage.inputTokens)}→${formatTokens(usage.outputTokens)}`,
+          `${ICONS.tokens} ${formatTokens(usage.inputTokens)}→${formatTokens(usage.outputTokens)}`,
           ...(cached > 0 ? [`${ICONS.cached} ${formatTokens(cached)}`] : []),
-          ...(thought > 0 ? [`${ICONS.thought} ${formatTokens(thought)}`] : []),
         ].join(" ");
   return [
     `${ICONS.time} ${formatDuration(stats.durationMs)}`,
     ...(speed !== undefined ? [`${ICONS.speed} ${formatSpeed(speed)}`] : []),
-    ...(tokens !== undefined ? [`${ICONS.tokens} ${tokens}`] : []),
+    ...(tokens !== undefined ? [tokens] : []),
     ...(percent !== undefined ? [`${ICONS.context} ${percent}%`] : []),
     ...(stats.costUsd !== undefined ? [`${ICONS.cost} ${formatCost(stats.costUsd)}`] : []),
-    ...(stats.stopReason !== "end_turn"
-      ? [STOP_REASON_LABELS[stats.stopReason] ?? stats.stopReason]
-      : []),
   ].join(" · ");
 }
 

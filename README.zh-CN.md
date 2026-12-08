@@ -147,11 +147,11 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
   `session/list`、`session/delete`、`session/close`
 - 完整的 prompt 生命周期、流式文本和思考、`session/cancel`
 - 轮次统计：每轮结束在 assistant 消息末尾追加一行斜体文本
-  —— ` 5.3s ·  164 tok/s ·  132→301  54.3k  812 ·  5% ·  $0.0021`，各个数字之前是时钟、闪电、
-  exchange、刷新、灯泡、数据库、美元七个 Nerd Font 字形，缓存与思考用量不再写文字。整行是斜体，客户端字体列表里需要有 Nerd Font
-  才显示这些字形，适配器不在启动时探测字体。被打断或撞上 token 上限的轮次会在末尾标明原因。
-  速度只按 assistant 流式时长计算，工具执行时间不计入。同样的数字也放在 `_meta.pi` 里
-  （`durationMs`、`generationMs`、`tokensPerSecond`、
+  —— ` 5.3s ·  164 tok/s ·  132→301  54.3k ·  5% ·  $0.0021`，各个数字之前是时钟、闪电、
+  exchange、刷新、数据库、美元六个 Nerd Font 字形，缓存用量不再写文字。整行是斜体，
+  客户端字体列表里需要有 Nerd Font 才显示这些字形，适配器不在启动时探测字体。
+  速度只按 assistant 流式时长计算，工具执行时间不计入。思考用量与结束原因不进这一行，
+  只放在 `_meta.pi` 里（`durationMs`、`generationMs`、`tokensPerSecond`、
   `tokens{input,output,cachedRead,cachedWrite,thought,total}`、`costUsd`、`stopReason`），
   并在每轮结束时用 `usage_update` 刷新客户端自己的上下文/花费指示器。以上都不写入会话文件、
   不发给模型，`session/load` 也不会重放
