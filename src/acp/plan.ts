@@ -20,7 +20,7 @@ const MAX_ENTRIES = 50;
  * below would otherwise never reach the model.
  */
 export const PLAN_PROMPT_APPEND =
-  "Maintain the visible execution plan with the plan tool. Update it immediately when a step starts or finishes; do not batch status changes until the end. Keep exactly one step in_progress while working, and mark each step completed as soon as it is done.";
+  "Use the plan tool only for tasks with several distinct steps; skip it for single-step work. Send the complete list on every call, keep at most one step in_progress, and mark a step completed as soon as it is done.";
 
 export interface PlanEntryInput {
   content: string;
@@ -97,26 +97,20 @@ export class PlanState {
 const planParameters = Type.Object({
   entries: Type.Array(
     Type.Object({
-      content: Type.String({ description: "Human-readable step description" }),
+      content: Type.String({ description: "Step description" }),
       status: Type.Optional(
         Type.Union(
           [Type.Literal("pending"), Type.Literal("in_progress"), Type.Literal("completed")],
-          {
-            description:
-              "Current execution status. Set in_progress when you start the step and completed immediately when it is done (default: pending).",
-          },
+          { description: "Defaults to pending" },
         ),
       ),
       priority: Type.Optional(
         Type.Union([Type.Literal("high"), Type.Literal("medium"), Type.Literal("low")], {
-          description: "Relative importance (default: medium)",
+          description: "Defaults to medium",
         }),
       ),
     }),
-    {
-      description:
-        "The complete plan. Always send every step with its current status; the client replaces the previous plan.",
-    },
+    { description: "The full list; it replaces the previous plan" },
   ),
 });
 
@@ -125,25 +119,21 @@ export function createPlanTool(plan: PlanState): ToolDefinition<typeof planParam
     name: "plan",
     label: "Plan",
     description:
-      "Maintain the visible execution plan for multi-step work. Call this tool before starting a task that has several distinct steps, then call it again immediately whenever a step starts or finishes. Do not wait until the end to update statuses. Always send the complete list: set exactly one step to in_progress while you work on it, mark it completed as soon as it is done, and move the next step to in_progress. Use an empty list only to clear the plan.",
-    promptSnippet: "Maintain the visible execution plan; update statuses as steps start and finish",
+      "Replace the visible task checklist. Use it for large, multi-step tasks only; single-step work does not need it. Send the full list each call.",
+    promptSnippet: "Maintain the visible checklist for large multi-step tasks",
     promptGuidelines: [
-      "Use plan before starting any task with several distinct steps, and keep it updated for the whole task.",
-      "Call plan again immediately after finishing each step: mark it completed, then set the next step to in_progress. Never batch updates at the end.",
-      "Keep exactly one step in_progress while working; mark every step completed before you finish the task.",
-      "Always send the complete plan; entries you omit are removed.",
+      "Use plan only when a task has several distinct steps; skip it for single-step work.",
+      "Send the full list every time, keep at most one step in_progress, and mark a step completed as soon as it is done.",
     ],
     parameters: planParameters,
     async execute(_toolCallId, params) {
       const entries = plan.set(params.entries);
-      const summary =
-        entries.length === 0
-          ? "Plan cleared."
-          : entries
-              .map((entry, index) => `${index + 1}. [${entry.status}] ${entry.content}`)
-              .join("\n");
+      if (entries.length === 0) {
+        return { content: [{ type: "text", text: "Plan cleared." }], details: { entries } };
+      }
+      const done = entries.filter((entry) => entry.status === "completed").length;
       return {
-        content: [{ type: "text", text: summary }],
+        content: [{ type: "text", text: `Plan updated: ${done}/${entries.length} completed.` }],
         details: { entries },
       };
     },
