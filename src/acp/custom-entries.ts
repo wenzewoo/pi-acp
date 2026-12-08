@@ -77,8 +77,6 @@ export function customEntryUpdates(entry: SessionEntry): SessionUpdate[] {
         ),
       ];
     case "custom":
-      // Adapter-owned state. `acp.plan` is legacy: plans were removed, but old
-      // sessions still carry the entries and should not replay as extension data.
       if (entry.customType === "acp.mode" || entry.customType === "acp.plan") return [];
       return [customEntryUpdate(entry.customType, entry.data, entry.id)];
     case "message": {

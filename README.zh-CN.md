@@ -13,7 +13,7 @@ Protocol**（ACP），让编辑器和 ACP 客户端驱动 Pi coding agent。
   <img src="docs/images/zed.webp" alt="在 Zed 中使用的 pi-acp" width="520">
 </p>
 
-Zed agent 面板里的会话：流式回复、编辑 diff、审批和 `ask` 表单都原生渲染。
+Zed agent 面板里的会话：流式回复、计划、编辑 diff、审批和 `ask` 表单都原生渲染。
 
 ## 安装
 
@@ -169,6 +169,8 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
     （填写内容优先于选中项）；客户端不支持表单则退到 `request_permission`，按钮末尾追加
     「Other (type your own answer)」，选中后模型会改问无选项的自由文本；无选项要求自由文本
 - 会话配置：模型、thinking、审批策略
+- 计划：`plan` 工具默认注册；ACP `plan` update 默认发送，被客户端拒绝后自动停发；
+  `session/load` 会恢复计划
 - 会话标题：首条用户消息先给出截断后的占位标题，首轮结束后再用会话模型发一次小请求，
   改写成 3-6 个词的摘要；两者都通过 `session_info_update` 发出并写入 Pi 会话名，`session/load`
   会重放。期间若客户端或 pi 自己改了名字则以它为准，摘要失败则保留占位标题
@@ -256,6 +258,15 @@ pi-acp --terminal-login    # 打开 Pi 的登录流程
 自由文本，客户端不支持就直接返回说明，不会挂起等待。用户取消（关闭或拒绝）不是回答：
 本轮直接以 `stopReason: "cancelled"` 结束，不再把结果交回模型让它继续猜或重问。
 
+## 计划如何工作
+
+Pi 核心没有内置计划状态。本插件注册一个 `plan` 工具，模型可以一次提交完整步骤列表和状态，
+插件把状态持久化到 Pi 会话中。
+
+工具默认注册，与客户端能力无关；客户端显式声明 `plan: false` 才关闭。ACP `plan` session
+update 只在客户端声明 `plan` 能力时发送，避免不认识该更新的客户端报错后中断整条
+`session/update` 通道。
+
 ## 限制
 
 - 只实现 ACP 稳定版 v1；ACP v2 目前仍是 preview。
@@ -286,5 +297,5 @@ npm run build
 ## 来源
 
 ACP 引擎基于 Apache-2.0 的 [@openma/pi-acp](https://github.com/openma-ai/pi-acp)
-适配，并改造成 Pi 适配器，增加标准 systemPrompt、通知/压缩能力门控和独立的
+适配，并改造成 Pi 适配器，增加计划、标准 systemPrompt、通知/压缩能力门控和独立的
 `pi-acp` 启动器。见 `NOTICE` 和 `LICENSE`。

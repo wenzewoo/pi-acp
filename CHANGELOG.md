@@ -5,6 +5,10 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+- Restored the `plan` tool and ACP `plan` session updates, which an earlier change removed. The
+  adapter registers the tool by default, sends `plan` updates unless the client rejects them, and
+  `session/load` restores the stored checklist
+
 - `ask` with `options` no longer offers a closed choice: the elicitation form now carries a
   "Your own answer" text field next to the options, and typed text wins over the selection. The
   `request_permission` fallback gains an "Other (type your own answer)" button that returns an

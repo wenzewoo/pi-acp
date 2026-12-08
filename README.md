@@ -14,8 +14,8 @@ be resumed in the terminal with `pi --resume`, and the other way around.
   <img src="docs/images/zed.webp" alt="pi-acp inside Zed" width="520">
 </p>
 
-A session in Zed's agent panel: streamed replies, an edit diff, approvals, and the `ask` form,
-all rendered natively.
+A session in Zed's agent panel: streamed replies, the visible plan, an edit diff, approvals,
+and the `ask` form, all rendered natively.
 
 ## Install
 
@@ -182,6 +182,8 @@ extension tool, while `rawInput` and `locations` keep the originals
   - `ask` tool: the model can question the user, with option forms when the client supports
     elicitation and `request_permission` otherwise
 - Session config options: model, thinking, approval policy
+- Plans: the `plan` tool is registered by default; ACP `plan` updates are sent unless the
+  client rejects them; `session/load` restores the plan
 - Session titles: the first user message names the session immediately, truncated as a
   placeholder, then a single small completion on the session's own model rewrites it into a
   3-6 word summary once the first turn settles. Both go out as `session_info_update` and are
@@ -284,6 +286,16 @@ hanging when the client does not support it. Dismissing the prompt is a cancel, 
 answer: the turn ends with `stopReason: "cancelled"` instead of handing the model a result it
 could guess past.
 
+## How plans work
+
+Pi core has no plan state. The plugin registers a `plan` tool so the model can submit a full
+step list with statuses in one call, and persists the state in the Pi session.
+
+The tool is registered by default regardless of client capabilities; only an explicit
+`plan: false` from the client turns it off. ACP `plan` session updates are sent only when the
+client declares the `plan` capability, so a client that does not understand the update cannot
+break the whole `session/update` channel.
+
 ## Limitations
 
 - ACP stable v1 only; ACP v2 is still a preview.
@@ -317,6 +329,6 @@ macOS.
 ## Credits
 
 The ACP engine is adapted from the Apache-2.0 licensed
-[@openma/pi-acp](https://github.com/openma-ai/pi-acp) and turned into a Pi adapter with
+[@openma/pi-acp](https://github.com/openma-ai/pi-acp) and turned into a Pi adapter with plans,
 standard `systemPrompt`, gated notifications and compaction, and the standalone `pi-acp`
 launcher. See `NOTICE` and `LICENSE`.

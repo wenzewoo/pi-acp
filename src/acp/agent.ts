@@ -113,6 +113,8 @@ export class PiAcpAgent implements AcpAgent {
     terminalOutput: "none",
     formElicitation: false,
     urlElicitation: false,
+    planUpdates: false,
+    planTool: false,
     notices: false,
     compaction: false,
     subagents: false,
@@ -336,6 +338,12 @@ export class PiAcpAgent implements AcpAgent {
             : "none",
       formElicitation: present(caps?.elicitation?.form),
       urlElicitation: present(caps?.elicitation?.url),
+      // Sent by default so clients that render `plan` updates but do not declare the
+      // capability still work; `plan: false` opts out, a rejection disables it.
+      planUpdates: (caps as { plan?: unknown } | undefined)?.plan !== false,
+      // The tool is always offered so the model can keep a checklist even when the
+      // client cannot render ACP plan updates; `plan: false` opts out.
+      planTool: (caps as { plan?: unknown } | undefined)?.plan !== false,
       notices: present(caps?.session?.notices),
       compaction: present(caps?.session?.compaction),
       subagents: present(caps?.subagents),

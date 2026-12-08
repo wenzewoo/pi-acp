@@ -10,6 +10,7 @@ import type {
   AgentSideConnection,
   AvailableCommand,
   McpServer,
+  PlanEntry,
   SessionConfigOption,
   StopReason,
 } from "@agentclientprotocol/sdk";
@@ -65,6 +66,7 @@ import {
   isApprovalMode,
   type ApprovalMode,
 } from "./approvals-config.ts";
+import { createPlanTool, PLAN_ENTRY_TYPE, PLAN_PROMPT_APPEND, PlanState } from "./plan.ts";
 import type { SystemPromptSpec } from "./system-prompt.ts";
 import { formatTurnStatsLine, turnStatsMeta, type TurnStats } from "./turn-stats.ts";
 import { resolveAliasedCliModel } from "./model-aliases.ts";
@@ -95,6 +97,10 @@ export interface ClientFeatures {
   formElicitation: boolean;
   /** `clientCapabilities.elicitation.url` present. */
   urlElicitation: boolean;
+  /** Send ACP `plan` session updates. On unless the client sends `plan: false`; disabled after the first rejection. */
+  planUpdates: boolean;
+  /** Register the `plan` tool. On unless the client explicitly sends `plan: false`. */
+  planTool: boolean;
   /** `clientCapabilities.session.notices` present. */
   notices: boolean;
   /** `clientCapabilities.session.compaction` present. */
@@ -163,6 +169,7 @@ export class PiAcpSession {
   private startupDiagnostics: string[] = [];
   private approvalMode: ApprovalMode = DEFAULT_APPROVAL_MODE;
   private readonly systemPrompt: SystemPromptSpec | undefined;
+  private readonly plan: PlanState;
   /** Tools the user approved for the rest of this session. */
   private readonly approvedTools = new Set<string>();
   /** Wall-clock start of the current turn, for the stats line. */
@@ -181,6 +188,10 @@ export class PiAcpSession {
     this.systemPrompt = options.systemPrompt;
     this.scope = new WorkspaceScope(options.cwd);
     this.directoryPlan = options.directoryPlan;
+    this.plan = new PlanState({
+      emit: (update) => this.emitPlan(update),
+      persist: (entries) => this.persistPlan(entries),
+    });
     this.projection = new SessionProjection({
       cwd: options.cwd,
       // A delegated client terminal owns the presentation; the display-terminal
@@ -329,11 +340,16 @@ export class PiAcpSession {
           appendSystemPromptOverride: (base) => {
             const appended = [...base];
             if (this.systemPrompt?.append !== undefined) appended.push(this.systemPrompt.append);
+            // A replaced system prompt suppresses Pi's generated rules section.
+            if (this.features.planTool && this.systemPrompt?.replace !== undefined) {
+              appended.push(PLAN_PROMPT_APPEND);
+            }
             return appended;
           },
         },
       });
       const customTools: ToolDefinition[] = [];
+      if (this.features.planTool) customTools.push(createPlanTool(this.plan) as ToolDefinition);
       customTools.push(
         createAskTool({
           conn: this.conn,
@@ -590,8 +606,10 @@ export class PiAcpSession {
     this.projection.setToolOwner(toolOwnerLookup(session));
     this.unsubscribe = session.subscribe((event) => this.onSessionEvent(event));
     this.approvalMode = DEFAULT_APPROVAL_MODE;
+    this.plan.reset();
     this.approvedTools.clear();
     this.restoreApprovalMode();
+    this.restorePlan();
   }
 
   /** Loaded extensions with the tools/commands/custom types they own. */
@@ -626,6 +644,18 @@ export class PiAcpSession {
   // ------------------------------------------------------------------ //
   // Emission                                                            //
   // ------------------------------------------------------------------ //
+
+  /**
+   * Plan updates get their own channel: a client that rejects the update type must
+   * not trip `deliveryError`, or every later update would be dropped silently.
+   */
+  private emitPlan(update: SessionUpdate): void {
+    if (this.closed || !this.features.planUpdates) return;
+    this.conn.sessionUpdate({ sessionId: this._sessionId, update }).catch((error: unknown) => {
+      this.features.planUpdates = false;
+      logWarn(`client rejected plan update; plan updates disabled: ${errorMessage(error)}`);
+    });
+  }
 
   emit(update: SessionUpdate): void {
     if (this.closed || this.deliveryError) return;
@@ -705,6 +735,25 @@ export class PiAcpSession {
       if (typeof data?.mode === "string" && isApprovalMode(data.mode))
         this.approvalMode = data.mode;
       break;
+    }
+  }
+
+  private restorePlan(): void {
+    const branch = this.session.sessionManager.getBranch();
+    for (let index = branch.length - 1; index >= 0; index -= 1) {
+      const entry = branch[index];
+      if (entry?.type !== "custom" || entry.customType !== PLAN_ENTRY_TYPE) continue;
+      const data = entry.data as { entries?: unknown } | undefined;
+      if (Array.isArray(data?.entries)) this.plan.restore(data.entries as PlanEntry[]);
+      break;
+    }
+  }
+
+  private persistPlan(entries: readonly PlanEntry[]): void {
+    try {
+      this.session.sessionManager.appendCustomEntry(PLAN_ENTRY_TYPE, { entries });
+    } catch (error: unknown) {
+      logDebug(`could not persist ACP plan: ${errorMessage(error)}`);
     }
   }
 
