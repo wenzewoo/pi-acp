@@ -5,6 +5,10 @@ updates, so keep the version headings in the `## [x.y.z]` form.
 
 ## [Unreleased]
 
+- Shell tool calls echo their command into the display terminal before any output, so a silent
+  script (`python3 - <<'EOF' ... EOF`) no longer leaves the card's terminal pane blank and looking
+  stuck. Control characters in the command are flattened before it reaches the pane
+
 - Restored the `plan` tool and ACP `plan` session updates, which an earlier change removed. The
   adapter registers the tool by default, sends `plan` updates unless the client rejects them, and
   `session/load` restores the stored checklist

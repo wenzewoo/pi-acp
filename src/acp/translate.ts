@@ -30,6 +30,7 @@ import {
   editOldTexts,
   fenceShellOutput,
   findUniqueLineNumber,
+  firstLine,
   isFileMutationTool,
   isShellTool,
   toolResultImages,
@@ -170,6 +171,20 @@ export class SessionProjection {
 
   private terminalMeta(id: string, delta: string): Record<string, unknown> {
     return { [this.terminalMode]: { terminal_id: id, data: delta } };
+  }
+
+  /**
+   * Echo line for the display terminal. Shell commands that print nothing used
+   * to leave the card empty, so the pane looked stuck; the prompt line makes the
+   * card self-describing even when the command is silent.
+   */
+  private commandBanner(args: unknown): string {
+    const record = asRecord(args);
+    const command = record["command"];
+    if (typeof command !== "string" || command.trim().length === 0) return "";
+    // 命令里可能夹带控制字符，写进终端面板前先抹平。
+    const line = firstLine(command, 200).replace(/[\u0000-\u001f\u007f]/g, " ");
+    return `$ ${line}\n`;
   }
 
   /**
@@ -562,9 +577,13 @@ export class SessionProjection {
     }
     if (this.terminalMode !== "none" && !state.displayTerminal) {
       state.displayTerminal = true;
+      const banner = this.commandBanner(state.args);
       return {
         content: [{ type: "terminal", terminalId: id }],
-        _meta: { terminal_info: { terminal_id: id, cwd: this.cwd } },
+        _meta: {
+          terminal_info: { terminal_id: id, cwd: this.cwd },
+          ...(banner.length > 0 ? this.terminalMeta(id, banner) : {}),
+        },
       };
     }
     return undefined;
