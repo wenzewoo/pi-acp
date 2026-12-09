@@ -45,6 +45,7 @@ import {
 } from "./extension-events.ts";
 import {
   extensionInventory,
+  toolLabelLookup,
   toolOwnerLookup,
   type ExtensionInventoryEntry,
 } from "./extension-inventory.ts";
@@ -604,6 +605,7 @@ export class PiAcpSession {
     });
     this.projection.setContextWindow(session.model?.contextWindow);
     this.projection.setToolOwner(toolOwnerLookup(session));
+    this.projection.setToolLabel(toolLabelLookup(session));
     this.unsubscribe = session.subscribe((event) => this.onSessionEvent(event));
     this.approvalMode = DEFAULT_APPROVAL_MODE;
     this.plan.reset();
@@ -881,7 +883,12 @@ export class PiAcpSession {
 
   replayHistory(): void {
     const manager = this.session.sessionManager;
-    const replay = buildReplay(manager.buildContextEntries(), this.cwd, manager.getEntries());
+    const replay = buildReplay(
+      manager.buildContextEntries(),
+      this.cwd,
+      manager.getEntries(),
+      toolLabelLookup(this.session),
+    );
     for (const update of replay.updates) this.emit(update);
     if (replay.usage !== undefined) {
       this.emit({

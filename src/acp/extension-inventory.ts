@@ -51,3 +51,11 @@ export function toolOwnerLookup(session: AgentSession): (toolName: string) => st
     return undefined;
   };
 }
+
+/**
+ * Tool → human-readable label, for the ACP card title. pi keeps `label` out of `ToolInfo`,
+ * but `getToolDefinition()` returns the full definition.
+ */
+export function toolLabelLookup(session: AgentSession): (toolName: string) => string | undefined {
+  return (toolName) => session.getToolDefinition(toolName)?.label;
+}

@@ -26,11 +26,11 @@ import {
   absoluteToolPath,
   asRecord,
   classifyToolCall,
+  commandDirectory,
   diffStats,
   editOldTexts,
   fenceShellOutput,
   findUniqueLineNumber,
-  firstLine,
   isFileMutationTool,
   isShellTool,
   toolResultImages,
@@ -39,6 +39,9 @@ import {
 } from "./tool-facts.ts";
 
 export type SessionUpdate = SessionNotification["update"];
+
+/** Cap on the echoed command in the display terminal: long scripts still fit, runaway heredocs do not. */
+const MAX_BANNER_CHARS = 4000;
 
 export interface FileAccess {
   /** Read a UTF-8 file, or null when missing/unreadable. */
@@ -60,6 +63,8 @@ export interface ProjectionOptions {
   files?: FileAccess;
   /** Owning extension path for extension-registered tools (attribution on `tool_call`). */
   toolOwner?: (toolName: string) => string | undefined;
+  /** Human-readable tool name from its `ToolDefinition.label`, used as the card title. */
+  toolLabel?: (toolName: string) => string | undefined;
   /** `clientCapabilities.session.notices` present. */
   notices?: boolean;
   /** `clientCapabilities.session.compaction` present. */
@@ -145,6 +150,7 @@ export class SessionProjection {
   private readonly noticesSupported: boolean;
   private readonly compactionSupported: boolean;
   private toolOwner: (toolName: string) => string | undefined;
+  private toolLabel: (toolName: string) => string | undefined;
   private readonly toolCalls = new Map<string, OpenToolCall>();
   private window: PromptWindow = emptyWindow();
   private contextWindow: number | undefined;
@@ -162,11 +168,17 @@ export class SessionProjection {
     this.noticesSupported = options.notices === true;
     this.compactionSupported = options.compaction === true;
     this.toolOwner = options.toolOwner ?? (() => undefined);
+    this.toolLabel = options.toolLabel ?? (() => undefined);
   }
 
   /** Replace the tool → extension lookup (after `reload`, extensions may change). */
   setToolOwner(lookup: (toolName: string) => string | undefined): void {
     this.toolOwner = lookup;
+  }
+
+  /** Replace the tool → label lookup (after `reload`, extensions may change). */
+  setToolLabel(lookup: (toolName: string) => string | undefined): void {
+    this.toolLabel = lookup;
   }
 
   private terminalMeta(id: string, delta: string): Record<string, unknown> {
@@ -178,13 +190,22 @@ export class SessionProjection {
    * to leave the card empty, so the pane looked stuck; the prompt line makes the
    * card self-describing even when the command is silent.
    */
+  /** The directory the command moves itself into, so the card header is not always the session root. */
+  private commandCwd(args: unknown): string {
+    const command = asRecord(args)["command"];
+    return typeof command === "string" ? commandDirectory(command, this.cwd) : this.cwd;
+  }
+
   private commandBanner(args: unknown): string {
     const record = asRecord(args);
     const command = record["command"];
     if (typeof command !== "string" || command.trim().length === 0) return "";
-    // 命令里可能夹带控制字符，写进终端面板前先抹平。
-    const line = firstLine(command, 200).replace(/[\u0000-\u001f\u007f]/g, " ");
-    return `$ ${line}\n`;
+    // 命令里可能夹带控制字符，写进终端面板前先抹平；换行保留，多行脚本才有可读性。
+    const banner = command
+      .replace(/\r\n/g, "\n")
+      .replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, " ")
+      .trimEnd();
+    return `$ ${banner.slice(0, MAX_BANNER_CHARS)}\n`;
   }
 
   /**
@@ -433,7 +454,13 @@ export class SessionProjection {
     const id = toolCall.id;
     if (!id) return [];
     const args = toolCall.arguments ?? {};
-    const facts = classifyToolCall(toolCall.name, args, this.cwd);
+    const facts = classifyToolCall(
+      toolCall.name,
+      args,
+      this.cwd,
+      undefined,
+      this.toolLabel(toolCall.name),
+    );
     const existing = this.toolCalls.get(id);
     if (existing === undefined) {
       const state: OpenToolCall = {
@@ -576,12 +603,17 @@ export class SessionProjection {
       return { content: [{ type: "terminal", terminalId: state.clientTerminalId }] };
     }
     if (this.terminalMode !== "none" && !state.displayTerminal) {
+      // Streaming can open a call before its arguments arrive; registering then would freeze the
+      // header at the session directory. Wait for `tool_execution_start` and its complete input.
+      const command = asRecord(state.args)["command"];
+      if (typeof command !== "string" || command.trim().length === 0) return undefined;
+
       state.displayTerminal = true;
       const banner = this.commandBanner(state.args);
       return {
         content: [{ type: "terminal", terminalId: id }],
         _meta: {
-          terminal_info: { terminal_id: id, cwd: this.cwd },
+          terminal_info: { terminal_id: id, cwd: this.commandCwd(state.args) },
           ...(banner.length > 0 ? this.terminalMeta(id, banner) : {}),
         },
       };
@@ -610,7 +642,7 @@ export class SessionProjection {
         }
       }
     }
-    const facts = classifyToolCall(name, args, this.cwd, line);
+    const facts = classifyToolCall(name, args, this.cwd, line, this.toolLabel(name));
     const existing = this.toolCalls.get(id);
     if (existing === undefined) {
       const state: OpenToolCall = {

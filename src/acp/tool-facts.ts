@@ -6,6 +6,10 @@ import type { ToolCallLocation, ToolKind } from "@agentclientprotocol/sdk";
 import { isAbsolute, resolve as resolvePath, sep } from "node:path";
 
 const MAX_TITLE_LENGTH = 80;
+/** Shell cards need more room: one line of a script is rarely the whole story. */
+const MAX_COMMAND_TITLE_LENGTH = 200;
+/** Share of the title kept before the ellipsis; the tail holds the decisive flags. */
+const COMMAND_HEAD_SHARE = 0.6;
 
 export interface ToolCallFacts {
   kind: ToolKind;
@@ -18,6 +22,23 @@ export function firstLine(text: string, limit = MAX_TITLE_LENGTH): string {
   return line.length > limit ? `${line.slice(0, limit - 1)}…` : line;
 }
 
+/**
+ * Card title for a command. Multi-line commands collapse onto one line — the first line alone
+ * hides what a script actually does — with line breaks kept visible as `;` separators.
+ */
+export function commandTitle(command: string, limit = MAX_COMMAND_TITLE_LENGTH): string {
+  const flat = command
+    .replace(/\\[ \t]*\r?\n\s*/g, " ")
+    .replace(/\r?\n\s*/g, " ; ")
+    .replace(/[^\S\n]+/g, " ")
+    .trim();
+  if (flat.length <= limit) return flat;
+  // Keep both ends: `uv run ... pytest tests/a.py` loses `-k foo` in a head-only cut.
+  const head = Math.ceil((limit - 1) * COMMAND_HEAD_SHARE);
+  const tail = limit - 1 - head;
+  return `${flat.slice(0, head)}…${flat.slice(-tail)}`;
+}
+
 export function asRecord(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -25,34 +46,69 @@ export function asRecord(value: unknown): Record<string, unknown> {
 }
 
 /**
- * Drop leading `cd <cwd> &&` steps: pi's shell tool starts in `cwd`, so they are
- * no-ops that push the real command out of the card title. Only an exact match on the
- * session directory is removed; `cd ..`, `cd $PWD` or a symlinked path stay visible
- * because their effect depends on the shell. Display only: `rawInput` keeps the
+ * Split a command into its steps. `&&`, `;` and newlines all start a new step in both bash and
+ * PowerShell, which is enough to follow `cd` without parsing the shell properly.
+ */
+const STEP_SEPARATOR = /\s*(?:&&|;|\r?\n)\s*/;
+/** `cd <target>` as a whole step; the target never contains a separator or whitespace unquoted. */
+const CD_STEP = /^cd\s+(?:"([^"]*)"|'([^']*)'|([^\s;&|]+))$/;
+
+function cdTarget(step: string): string | undefined {
+  const match = CD_STEP.exec(step.trim());
+  if (match === null) return undefined;
+
+  const target = match[1] ?? match[2] ?? match[3];
+  // `cd -`, `cd ~user` and `cd $VAR` depend on shell state, so their target cannot be resolved
+  // statically; they are left alone everywhere.
+  if (
+    target === undefined ||
+    target.length === 0 ||
+    target === "-" ||
+    target.startsWith("$") ||
+    target.startsWith("~")
+  ) {
+    return undefined;
+  }
+  return target;
+}
+
+/**
+ * Drop leading `cd <dir>` steps from a card title. The card header already names the directory,
+ * and repeating it pushes the actual command out of the title. Display only: `rawInput` keeps the
  * command the user can re-run.
  */
-const CD_PREFIX = /^\s*cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&\s*/;
-/** PowerShell also separates statements with `;`, which `&&` does not cover there. */
-const CD_PREFIX_SEMICOLON = /^\s*cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*(?:&&|;)\s*/;
-
-export function stripRedundantCd(command: string, cwd: string, semicolon = false): string {
-  const base = resolvePath(cwd);
-  const pattern = semicolon ? CD_PREFIX_SEMICOLON : CD_PREFIX;
+export function stripRedundantCd(command: string, cwd: string): string {
   let rest = command;
   let stripped = false;
   for (;;) {
-    const match = pattern.exec(rest);
-    if (match === null) break;
-    const target = match[1] ?? match[2] ?? match[3];
-    if (target === undefined || target.length === 0) break;
-    if (resolvePath(base, target) !== base) break;
-    rest = rest.slice(match[0].length);
+    const separator = STEP_SEPARATOR.exec(rest);
+    const head = separator === null ? rest : rest.slice(0, separator.index);
+    if (cdTarget(head) === undefined) break;
+
+    if (separator === null) {
+      // The whole command is just `cd <dir>`: nothing left to show.
+      return command.trim() === head.trim() ? command : rest;
+    }
+    rest = rest.slice(separator.index + separator[0].length);
     stripped = true;
   }
   if (!stripped) return command;
-  // `cd <cwd> && \` + newline leaves a continuation that would become the first line.
+  // `cd <dir> && \` + newline leaves a continuation that would become the first line.
   const continued = rest.replace(/^\\[ \t]*\r?\n\s*/, "");
   return continued.trim().length > 0 ? continued : command;
+}
+
+/**
+ * Directory the command actually runs in: the last resolvable `cd` step, or the session directory.
+ * The card header shows it, so a command that moves itself is not labelled with the session root.
+ */
+export function commandDirectory(command: string, cwd: string): string {
+  let current = resolvePath(cwd);
+  for (const step of command.split(STEP_SEPARATOR)) {
+    const target = cdTarget(step);
+    if (target !== undefined) current = isAbsolute(target) ? target : resolvePath(current, target);
+  }
+  return current;
 }
 
 /**
@@ -116,6 +172,8 @@ export function classifyToolCall(
   args: unknown,
   cwd: string,
   line?: number,
+  /** Human-readable name of a custom tool, from its `ToolDefinition.label`. */
+  label?: string,
 ): ToolCallFacts {
   const record = asRecord(args);
   const absPath = absoluteToolPath(record, cwd);
@@ -127,23 +185,20 @@ export function classifyToolCall(
   /** Search cards name the directory searched, not just the query. */
   const searched = (base: string): string =>
     shownPath === undefined ? base : `${base} in ${shownPath}`;
-  /** Cards whose subject is the file (`fs: delete src/a.ts`), so no "in" prefix. */
-  const targeted = (base: string): string =>
-    shownPath === undefined ? base : `${base} ${shownPath}`;
 
   switch (name) {
     case "bash": {
       const command = asString(record["command"]);
       return facts(
         "execute",
-        command !== undefined ? firstLine(stripRedundantCd(command, cwd)) : name,
+        command !== undefined ? commandTitle(stripRedundantCd(command, cwd)) : name,
       );
     }
     case "powershell": {
       const command = asString(record["command"]);
       return facts(
         "execute",
-        command !== undefined ? firstLine(stripRedundantCd(command, cwd, true)) : name,
+        command !== undefined ? commandTitle(stripRedundantCd(command, cwd)) : name,
       );
     }
     case "read":
@@ -156,7 +211,7 @@ export function classifyToolCall(
       const pattern = asString(record["pattern"]);
       return facts(
         "search",
-        searched(pattern !== undefined ? `Search for '${firstLine(pattern, 50)}'` : "Search"),
+        searched(pattern !== undefined ? `Search '${firstLine(pattern, 50)}'` : "Search"),
       );
     }
     case "find": {
@@ -171,28 +226,26 @@ export function classifyToolCall(
     case "ask": {
       // The question is the point of the card: a bare `ask` says nothing when collapsed.
       const question = asString(record["question"]);
-      return facts("other", question !== undefined ? `Ask: ${firstLine(question, 60)}` : "Ask");
+      return facts("other", question !== undefined ? `Ask '${firstLine(question, 60)}'` : "Ask");
     }
-    case "subagent":
-    case "delegate": {
-      // The card must say which agents ran without being expanded.
+    case "subagent": {
+      // Same shape as every other card: `<tool name> <agents>`, so the collapsed card still says
+      // which agents ran.
+      const tool = label !== undefined && label.trim().length > 0 ? label : name;
       const tasks = record["tasks"];
-      if (Array.isArray(tasks) && tasks.length > 0) {
-        const names = tasks
-          .map((item) => asString(asRecord(item)["agent"]))
-          .filter((name): name is string => name !== undefined);
-        const listed = names.length > 0 ? `: ${names.join(", ")}` : "";
-        return facts("think", `${tasks.length} subagent${tasks.length === 1 ? "" : "s"}${listed}`);
-      }
+      const agents = Array.isArray(tasks)
+        ? tasks
+            .map((item) => asString(asRecord(item)["agent"]))
+            .filter((agent): agent is string => agent !== undefined)
+        : [];
+      if (agents.length > 0) return facts("think", `${tool} ${agents.join(", ")}`);
+
       const agent = asString(record["agent"]);
+      if (agent === undefined) return facts("think", tool);
       const task = asString(record["task"]);
       return facts(
         "think",
-        agent === undefined
-          ? "Subagent"
-          : task === undefined
-            ? `Subagent ${agent}`
-            : `${agent}: ${firstLine(task, 50)}`,
+        task === undefined ? `${tool} ${agent}` : `${tool} ${agent} '${firstLine(task, 50)}'`,
       );
     }
     default:
@@ -201,23 +254,33 @@ export function classifyToolCall(
 
   const mcp = parseMcpToolName(name);
   const lowered = (mcp?.tool ?? name).toLowerCase();
-  const label = mcp !== undefined ? `${mcp.server}: ${mcp.tool}` : name;
+  // Every card reads `<human-readable tool name> <subject>`: no separator beyond a space, so a
+  // label never has to be parsed apart from its argument. MCP tools keep `server tool` as the name.
+  const base =
+    mcp !== undefined
+      ? `${mcp.server} ${mcp.tool}`
+      : label !== undefined && label.trim().length > 0
+        ? label
+        : name;
+  const withSubject = (detail: string | undefined): string =>
+    detail === undefined ? base : `${base} ${detail}`;
+  const query = asString(record["query"]) ?? asString(record["pattern"]);
+  const quoted = query !== undefined ? `'${firstLine(query, 50)}'` : undefined;
+
   if (/(^|_)(grep|glob|find|search|ls|list)($|_)/.test(lowered)) {
-    const query = asString(record["query"]) ?? asString(record["pattern"]);
-    return facts(
-      "search",
-      searched(query !== undefined ? `${label} '${firstLine(query, 50)}'` : label),
-    );
+    return facts("search", searched(withSubject(quoted)));
   }
   if (/(fetch|web|http|browse|url)/.test(lowered)) {
-    const url = asString(record["url"]) ?? asString(record["query"]);
-    return facts("fetch", url !== undefined ? `${label} ${firstLine(url, 60)}` : label);
+    const url = asString(record["url"]);
+    if (url !== undefined) return facts("fetch", withSubject(firstLine(url, 60)));
+    // A web tool without `url` is a search: quote the query so the card reads as one.
+    return quoted !== undefined ? facts("search", withSubject(quoted)) : facts("fetch", base);
   }
-  if (/(delete|remove|rm)($|_)/.test(lowered)) return facts("delete", targeted(label));
-  if (/(move|rename|mv)($|_)/.test(lowered)) return facts("move", targeted(label));
-  if (/(think|plan|todo|reason)/.test(lowered)) return facts("think", label);
-  if (/(job|task|run|exec|shell|command)/.test(lowered)) return facts("execute", label);
-  return facts("other", targeted(label));
+  if (/(delete|remove|rm)($|_)/.test(lowered)) return facts("delete", withSubject(shownPath));
+  if (/(move|rename|mv)($|_)/.test(lowered)) return facts("move", withSubject(shownPath));
+  if (/(think|plan|todo|reason)/.test(lowered)) return facts("think", base);
+  if (/(job|task|run|exec|shell|command)/.test(lowered)) return facts("execute", base);
+  return facts("other", withSubject(shownPath));
 }
 
 /** Text content of a pi tool result (`{content:[{type:"text"}], details}`), joined. */

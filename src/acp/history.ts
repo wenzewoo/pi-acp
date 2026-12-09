@@ -48,6 +48,8 @@ export function buildReplay(
   cwd: string,
   /** Full entry tree used to recompute assistant message ids. Defaults to `entries`. */
   idEntries: readonly SessionEntry[] = entries,
+  /** Human-readable tool name from its `ToolDefinition.label`; replay must match live titles. */
+  toolLabel?: (toolName: string) => string | undefined,
 ): ReplayResult {
   const updates: SessionUpdate[] = [];
   let title: string | undefined;
@@ -83,7 +85,13 @@ export function buildReplay(
                 messageId,
               });
             } else if (block.type === "toolCall") {
-              const facts = classifyToolCall(block.name, block.arguments, cwd);
+              const facts = classifyToolCall(
+                block.name,
+                block.arguments,
+                cwd,
+                undefined,
+                toolLabel?.(block.name),
+              );
               openToolCalls.set(block.id, { name: block.name, args: block.arguments });
               updates.push({
                 sessionUpdate: "tool_call",
@@ -149,7 +157,7 @@ export function buildReplay(
             });
           }
           if (open === undefined) {
-            const facts = classifyToolCall(name, {}, cwd);
+            const facts = classifyToolCall(name, {}, cwd, undefined, toolLabel?.(name));
             updates.push({
               sessionUpdate: "tool_call",
               toolCallId: result.toolCallId,

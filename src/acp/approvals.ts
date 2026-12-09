@@ -34,8 +34,8 @@ import {
   classifyToolCall,
   diffStats,
   isFileMutationTool,
+  commandTitle,
   relativeDisplayPath,
-  stripRedundantCd,
 } from "./tool-facts.ts";
 
 const ALLOW_ONCE = "allow-once";
@@ -71,11 +71,9 @@ function summarize(toolName: string, input: unknown, cwd: string): string {
   for (const key of ["command", "file_path", "path", "filePath"]) {
     const value = record[key];
     if (typeof value !== "string" || value.trim() === "") continue;
-    // Shown the way the tool card shows it: a path or a command inside the session is short.
+    // A command is never shortened: the prompt is the last place to hide what will run.
     const shown =
-      key === "command"
-        ? stripRedundantCd(value.trim(), cwd, toolName === "powershell")
-        : relativeDisplayPath(value.trim(), cwd);
+      key === "command" ? commandTitle(value.trim()) : relativeDisplayPath(value.trim(), cwd);
     const firstLine = shown.split("\n")[0] ?? "";
     const text =
       firstLine.length > MAX_SUMMARY ? `${firstLine.slice(0, MAX_SUMMARY - 1)}…` : firstLine;
