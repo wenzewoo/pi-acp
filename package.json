@@ -1,6 +1,6 @@
 {
 	"name": "@wenzewoo/pi-acp",
-	"version": "0.3.2",
+	"version": "0.3.3",
 	"description": "Standalone ACP (Agent Client Protocol) server for the Pi coding agent, run as `pi-acp`",
 	"type": "module",
 	"license": "Apache-2.0",
