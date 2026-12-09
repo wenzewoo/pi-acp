@@ -68,7 +68,7 @@ import {
 } from "./approvals-config.ts";
 import { createPlanTool, PLAN_ENTRY_TYPE, PLAN_PROMPT_APPEND, PlanState } from "./plan.ts";
 import type { SystemPromptSpec } from "./system-prompt.ts";
-import { formatTurnStatsLine, turnStatsMeta, type TurnStats } from "./turn-stats.ts";
+import { formatTurnStatsMarkdown, turnStatsMeta, type TurnStats } from "./turn-stats.ts";
 import { resolveAliasedCliModel } from "./model-aliases.ts";
 import {
   assistantStopReasonToAcp,
@@ -1049,12 +1049,11 @@ export class PiAcpSession {
    */
   private emitTurnStats(stopReason: StopReason): void {
     const stats = this.turnStats(stopReason);
-    const context = this.session.getContextUsage() ?? undefined;
     this.emit({
       sessionUpdate: "agent_message_chunk",
       content: {
         type: "text",
-        text: `\n\n*${formatTurnStatsLine(stats, context)}*`,
+        text: `\n\n\n${formatTurnStatsMarkdown(stats)}`,
       },
       _meta: piMeta(turnStatsMeta(stats)),
     });

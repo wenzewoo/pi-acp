@@ -1,5 +1,5 @@
 /**
- * Per-turn statistics: elapsed time, model speed, token usage, cost and context.
+ * Per-turn statistics: elapsed time, model speed and token usage.
  *
  * Rendered as one italic line appended to the assistant message when the turn
  * settles, plus a structured copy in `_meta.pi` for clients that read it.
@@ -8,12 +8,6 @@
  */
 
 import type { StopReason, Usage } from "@agentclientprotocol/sdk";
-
-export interface TurnContextUsage {
-  /** Estimated context tokens, or null when unknown (right after compaction). */
-  tokens: number | null;
-  contextWindow: number;
-}
 
 export interface TurnStats {
   /** From `session/prompt` acceptance to `agent_settled`. */
@@ -25,16 +19,6 @@ export interface TurnStats {
   costUsd: number | undefined;
   stopReason: StopReason;
 }
-
-/** Font Awesome 4 glyphs, bundled with every Nerd Font. */
-const ICONS = {
-  time: "\uf017", // nf-fa-clock_o
-  speed: "\uf0e7", // nf-fa-bolt
-  tokens: "\uf0ec", // nf-fa-exchange
-  context: "\uf1c0", // nf-fa-database
-  cached: "\uf021", // nf-fa-refresh
-  cost: "\uf155", // nf-fa-dollar
-};
 
 const trim = (value: number): string => {
   const rounded = Math.round(value * 10) / 10;
@@ -55,15 +39,9 @@ function formatDuration(ms: number): string {
   return seconds === 0 ? `${minutes}m` : `${minutes}m${`${seconds}`.padStart(2, "0")}s`;
 }
 
-function formatCost(usd: number): string {
-  if (usd <= 0) return "$0";
-  if (usd < 0.0001) return "<$0.0001";
-  return `$${usd.toFixed(4)}`;
-}
-
 /** Output tokens per second, rounded to one decimal below 100 tok/s. */
 function formatSpeed(tokensPerSecond: number): string {
-  return `${tokensPerSecond >= 100 ? Math.round(tokensPerSecond) : trim(tokensPerSecond)} tok/s`;
+  return `${tokensPerSecond >= 100 ? Math.round(tokensPerSecond) : trim(tokensPerSecond)}tok/s`;
 }
 
 function speedOf(stats: TurnStats): number | undefined {
@@ -73,33 +51,44 @@ function speedOf(stats: TurnStats): number | undefined {
     : undefined;
 }
 
-/** The stats line: one italic-friendly string with every number of the turn. */
-export function formatTurnStatsLine(
-  stats: TurnStats,
-  context: TurnContextUsage | undefined,
-): string {
+interface TurnStatsCells {
+  duration: string;
+  speed: string | undefined;
+  /** Input plus the cached count in parentheses, when any tokens hit the cache. */
+  input: string | undefined;
+  output: string | undefined;
+}
+
+/** The numbers of one turn, already formatted; each renderer wraps them itself. */
+function statsCells(stats: TurnStats): TurnStatsCells {
   const usage = stats.usage;
   const speed = speedOf(stats);
   const cached =
     usage !== undefined ? (usage.cachedReadTokens ?? 0) + (usage.cachedWriteTokens ?? 0) : 0;
-  const percent =
-    context !== undefined && context.tokens !== null && context.contextWindow > 0
-      ? Math.round((context.tokens / context.contextWindow) * 100)
-      : undefined;
-  const tokens =
-    usage === undefined
-      ? undefined
-      : [
-          `${ICONS.tokens} ${formatTokens(usage.inputTokens)}→${formatTokens(usage.outputTokens)}`,
-          ...(cached > 0 ? [`${ICONS.cached} ${formatTokens(cached)}`] : []),
-        ].join(" ");
-  return [
-    `${ICONS.time} ${formatDuration(stats.durationMs)}`,
-    ...(speed !== undefined ? [`${ICONS.speed} ${formatSpeed(speed)}`] : []),
-    ...(tokens !== undefined ? [tokens] : []),
-    ...(percent !== undefined ? [`${ICONS.context} ${percent}%`] : []),
-    ...(stats.costUsd !== undefined ? [`${ICONS.cost} ${formatCost(stats.costUsd)}`] : []),
+  return {
+    duration: formatDuration(stats.durationMs),
+    speed: speed !== undefined ? formatSpeed(speed) : undefined,
+    input:
+      usage === undefined
+        ? undefined
+        : `${formatTokens(usage.inputTokens)}${
+            cached > 0 ? ` (${formatTokens(cached)} cached)` : ""
+          }`,
+    output: usage === undefined ? undefined : formatTokens(usage.outputTokens),
+  };
+}
+
+/** The stats line as ACP markdown: one italic line holding every number. */
+export function formatTurnStatsMarkdown(stats: TurnStats): string {
+  const cell = statsCells(stats);
+  const body = [
+    `◷ ${cell.duration}`,
+    ...(cell.speed !== undefined ? [`↯ ${cell.speed}`] : []),
+    ...(cell.input !== undefined && cell.output !== undefined
+      ? [`⇡ ${cell.input} ⇣ ${cell.output}`]
+      : []),
   ].join(" · ");
+  return `*${body}*`;
 }
 
 /** `_meta.pi` payload for the turn that just settled. */
