@@ -19,10 +19,24 @@ and the `ask` form, all rendered natively.
 
 ## Install
 
-> **Transitional install path.** `@wenzewoo/pi-acp` is not published yet, so there is no npm
-> one-liner and no prebuilt package. `install-dev.sh` downloads the source, installs the build
-> toolchain, and builds `dist/` on your machine. Once the package is published,
-> `npm install -g @wenzewoo/pi-acp` becomes the normal install path.
+```bash
+npm install -g @wenzewoo/pi-acp
+```
+
+`pi-acp` needs Node >= 22.19 and a Pi installation. A Pi installed by the official installer
+(`~/.local/bin/pi` → `~/.pi/agent/install/releases/<version>/`) is detected automatically, as is
+one in your project's `node_modules` or on `PATH`. `--pi-package-dir` (or
+`PI_ACP_PI_PACKAGE_DIR`) points it at a specific installation. The package installs no copy of Pi:
+it loads the installation you already run.
+
+Register the agent with your ACP client: Zed takes a `Pi Agent` entry in
+`~/.config/zed/settings.json`, and [Quick start](#quick-start) has the snippet for that and for
+other clients.
+
+Updating is `npm install -g @wenzewoo/pi-acp@latest`; removing is
+`npm uninstall -g @wenzewoo/pi-acp`.
+
+### From source
 
 ```bash
 git clone --depth 1 https://github.com/wenzewoo/pi-acp.git ~/.pi/agent/extensions/pi-acp
@@ -36,11 +50,6 @@ installation is found it runs the official installer from `https://pi.dev/instal
 needed — it continues with its defaults); pass `--no-pi` to skip that step and install Pi
 yourself. The checkout lives under `extensions/`, but pi-acp is not a Pi extension: Pi does not
 load it.
-
-`pi-acp` needs Node >= 22.19 and a Pi installation. A Pi installed by the official installer
-(`~/.local/bin/pi` → `~/.pi/agent/install/releases/<version>/`) is detected automatically, as is
-one in your project's `node_modules` or on `PATH`. `--pi-package-dir` (or
-`PI_ACP_PI_PACKAGE_DIR`) points it at a specific installation.
 
 `install-dev.sh --uninstall` removes only the launcher; the checkout stays where it is. Neither
 `--uninstall` nor anything else removes Pi itself.
@@ -64,32 +73,30 @@ page anywhere. On Windows, in PowerShell:
 ```powershell
 winget install OpenJS.NodeJS.LTS                                  # Node >= 22.19
 npm install -g @earendil-works/pi-coding-agent@^1                  # Pi (pi.dev's installer is POSIX)
-git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi\agent\extensions\pi-acp"
-cd "$env:USERPROFILE\.pi\agent\extensions\pi-acp"
-npm install
-npm run build
+npm install -g @wenzewoo/pi-acp
 ```
 
-Then register it in `%USERPROFILE%\.config\zed\settings.json`. The `pi-acp` launcher is a shell
-script, so point Zed at `node` running the built entry point:
+Then register it in `%USERPROFILE%\.config\zed\settings.json`:
 
 ```json
 {
   "agent_servers": {
     "Pi Agent": {
       "type": "custom",
-      "command": "node",
-      "args": ["C:\\Users\\<you>\\.pi\\agent\\extensions\\pi-acp\\dist\\bin.js"],
+      "command": "pi-acp",
       "env": {}
     }
   }
 }
 ```
 
-Sign in once with `node "$env:USERPROFILE\.pi\agent\extensions\pi-acp\dist\bin.js" --terminal-login`.
-Updating is `git pull` followed by `npm install` and `npm run build`; removing is deleting the
-checkout and the `Pi Agent` entry. Under WSL, run this installer inside WSL instead and set Zed's `command` to `wsl`
-with args `["-e", "pi-acp"]`.
+If Zed cannot resolve `pi-acp` from `PATH`, point `command` at the shim npm generated:
+`%APPDATA%\npm\pi-acp.cmd`.
+
+Sign in once with `pi-acp --terminal-login`. Updating is
+`npm install -g @wenzewoo/pi-acp@latest`; removing is `npm uninstall -g @wenzewoo/pi-acp` and
+deleting the `Pi Agent` entry. Under WSL, run the npm install inside WSL instead and set Zed's
+`command` to `wsl` with args `["-e", "pi-acp"]`.
 
 ## Quick start
 
@@ -99,8 +106,8 @@ pi                        # run /login once, or:
 pi-acp --terminal-login   # run the Pi login flow from the terminal
 ```
 
-The installer already registers the agent with Zed. For another client, or to set it up by hand
-(Zed `settings.json`):
+`install-dev.sh` registers the agent with Zed for you; an npm install does not, so add the
+entry below by hand. For another client, or to set it up yourself (Zed `settings.json`):
 
 ```json
 {

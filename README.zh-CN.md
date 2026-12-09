@@ -17,9 +17,21 @@ Zed agent 面板里的会话：流式回复、计划、编辑 diff、审批和 `
 
 ## 安装
 
-> **过渡阶段的安装方式。** `@wenzewoo/pi-acp` 尚未发布，所以既没有 npm 一行安装，也没有预构建
-> 包。`install-dev.sh` 会下载源码，安装构建工具链，并在本机构建 `dist/`。包发布之后，
-> `npm install -g @wenzewoo/pi-acp` 会成为常规安装方式。
+```bash
+npm install -g @wenzewoo/pi-acp
+```
+
+`pi-acp` 需要 Node >= 22.19 和一个 Pi 安装。官方安装脚本装的 Pi
+（`~/.local/bin/pi` → `~/.pi/agent/install/releases/<version>/`）会被自动识别，项目
+`node_modules` 里的、或 `PATH` 上的也一样。`--pi-package-dir`（或 `PI_ACP_PI_PACKAGE_DIR`）
+可指定其他安装位置。包内不带第二份 Pi：它加载你已经在跑的那份。
+
+需要在 ACP 客户端里注册：Zed 需要 `~/.config/zed/settings.json` 里的一条 `Pi Agent`，片段见
+[快速开始](#快速开始)。
+
+更新方式是 `npm install -g @wenzewoo/pi-acp@latest`，卸载是 `npm uninstall -g @wenzewoo/pi-acp`。
+
+### 从源码安装
 
 ```bash
 git clone --depth 1 https://github.com/wenzewoo/pi-acp.git ~/.pi/agent/extensions/pi-acp
@@ -30,11 +42,6 @@ git clone --depth 1 https://github.com/wenzewoo/pi-acp.git ~/.pi/agent/extension
 `pi-acp` 放到 `~/.local/bin`。它不会克隆或更新任何东西，也不会包装或替换 `pi` 命令。找不到 Pi
 时会调用官方安装脚本 `https://pi.dev/install.sh`（无需 TTY，它会按默认动作继续）；加 `--no-pi`
 可跳过这一步自己装。代码目录位于 `extensions/` 下，但 pi-acp 不是 Pi 扩展：Pi 不会加载它。
-
-`pi-acp` 需要 Node >= 22.19 和一个 Pi 安装。官方安装脚本装的 Pi
-（`~/.local/bin/pi` → `~/.pi/agent/install/releases/<version>/`）会被自动识别，项目
-`node_modules` 里的、或 `PATH` 上的也一样。`--pi-package-dir`（或 `PI_ACP_PI_PACKAGE_DIR`）
-可指定其他安装位置。
 
 `install-dev.sh --uninstall` 只移除启动器，代码目录原样保留；它和其他任何步骤都不会删除 Pi
 本身。`--prefix <path>` 可把启动器移出 `~/.local/bin`，`--agent-dir <path>` 可指定其他 Pi 配置
@@ -55,31 +62,29 @@ MSYS、Cygwin）会打印手动步骤后退出。任何平台都可以用 `./ins
 ```powershell
 winget install OpenJS.NodeJS.LTS                                  # Node >= 22.19
 npm install -g @earendil-works/pi-coding-agent@^1                  # Pi（pi.dev 的安装脚本是 POSIX）
-git clone --depth 1 https://github.com/wenzewoo/pi-acp.git "$env:USERPROFILE\.pi\agent\extensions\pi-acp"
-cd "$env:USERPROFILE\.pi\agent\extensions\pi-acp"
-npm install
-npm run build
+npm install -g @wenzewoo/pi-acp
 ```
 
-然后在 `%USERPROFILE%\.config\zed\settings.json` 中注册。`pi-acp` 启动器是 shell 脚本，所以让
-Zed 直接用 `node` 跑构建产物：
+然后在 `%USERPROFILE%\.config\zed\settings.json` 中注册：
 
 ```json
 {
   "agent_servers": {
     "Pi Agent": {
       "type": "custom",
-      "command": "node",
-      "args": ["C:\\Users\\<you>\\.pi\\agent\\extensions\\pi-acp\\dist\\bin.js"],
+      "command": "pi-acp",
       "env": {}
     }
   }
 }
 ```
 
-登录一次：`node "$env:USERPROFILE\.pi\agent\extensions\pi-acp\dist\bin.js" --terminal-login`。更新即 `git pull` 后
-重跑 `npm install` 和 `npm run build`；卸载则是删掉检出目录与 `Pi Agent` 条目。若用 WSL，改在
-WSL 内运行本脚本，并把 Zed 的 `command` 设为 `wsl`、args 设为 `["-e", "pi-acp"]`。
+若 Zed 从 `PATH` 里找不到 `pi-acp`，把 `command` 指向 npm 生成的 shim：
+`%APPDATA%\npm\pi-acp.cmd`。
+
+登录一次：`pi-acp --terminal-login`。更新是 `npm install -g @wenzewoo/pi-acp@latest`；卸载是
+`npm uninstall -g @wenzewoo/pi-acp` 并删掉 `Pi Agent` 条目。若用 WSL，改在 WSL 内执行 npm 安装，
+并把 Zed 的 `command` 设为 `wsl`、args 设为 `["-e", "pi-acp"]`。
 
 ## 快速开始
 

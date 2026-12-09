@@ -3,7 +3,10 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
-## [Unreleased]
+## [0.3.0]
+
+- Published to npm as `@wenzewoo/pi-acp`. `npm install -g @wenzewoo/pi-acp` replaces
+  `install-dev.sh` as the install path; the script stays for building from a checkout
 
 - Shell tool calls echo their command into the display terminal before any output, so a silent
   script (`python3 - <<'EOF' ... EOF`) no longer leaves the card's terminal pane blank and looking
