@@ -29,7 +29,7 @@ while [ -L "$self" ]; do
     *) self=$(dirname -- "$self")/$link ;;
   esac
 done
-plugin_dir=$(CDPATH= cd -- "$(dirname -- "$self")/.." && pwd)
+plugin_dir=$(CDPATH='' cd -- "$(dirname -- "$self")/.." && pwd)
 
 # Read --agent-dir / --pi-package-dir without consuming them: node parses the
 # full argv again.
@@ -49,8 +49,8 @@ for arg in "$@"; do
 done
 
 if [ -z "$agent_dir" ]; then
-  parent=$(CDPATH= cd -- "$plugin_dir/.." && pwd 2>/dev/null || true)
-  grandparent=$(CDPATH= cd -- "$plugin_dir/../.." && pwd 2>/dev/null || true)
+  parent=$(CDPATH='' cd -- "$plugin_dir/.." && pwd 2>/dev/null || true)
+  grandparent=$(CDPATH='' cd -- "$plugin_dir/../.." && pwd 2>/dev/null || true)
   if [ -n "$parent" ] && [ "$(basename "$parent")" = "extensions" ] &&
      [ -n "$grandparent" ] && [ -d "$grandparent/install" ]; then
     agent_dir=$grandparent

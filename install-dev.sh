@@ -95,7 +95,7 @@ resolve_plugin_dir() {
       *) script=$(dirname -- "$script")/$link ;;
     esac
   done
-  PLUGIN_DIR=$(CDPATH= cd -- "$(dirname -- "$script")" && pwd)
+  PLUGIN_DIR=$(CDPATH='' cd -- "$(dirname -- "$script")" && pwd)
 }
 
 # Ask a yes/no question on the controlling terminal. Prompts use /dev/tty so the
