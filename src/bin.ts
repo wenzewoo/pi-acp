@@ -8,7 +8,8 @@
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { logError } from "./log.ts";
+import { logError, logInfo } from "./log.ts";
+import { piInstallation } from "./pi/api.ts";
 import { loadPiHost } from "./pi/host.ts";
 import { serve } from "./server.ts";
 import { HELP_TEXT, resolveSettings, SettingsError } from "./settings.ts";
@@ -52,6 +53,19 @@ export async function main(argv: string[]): Promise<void> {
   if (argv.includes("--terminal-login")) {
     process.exitCode = await terminalLogin(argv);
     return;
+  }
+
+  // Say hello before waiting on stdin: a client shows stderr in its agent log,
+  // and a person who ran `pi-acp` in a terminal otherwise sees a silent hang.
+  const installation = piInstallation();
+  logInfo(
+    `pi-acp ${VERSION} · Pi ${installation.version} (${installation.source}: ${installation.detail})`,
+  );
+  if (process.stdin.isTTY) {
+    logInfo("ACP server on stdio: stdout carries the protocol, diagnostics go here.");
+    logInfo(
+      "Waiting for a client. Run `pi-acp --help` for options, `pi-acp --terminal-login` to sign in.",
+    );
   }
 
   const server = serve({ settings });

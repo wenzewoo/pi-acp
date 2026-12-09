@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
+## [0.3.1]
+
+- `pi-acp` now greets on startup instead of hanging silently: one stderr line with the adapter
+  version, the Pi version it loaded and where it came from, and — when stdin is a terminal — a
+  note that it is waiting for an ACP client. stdout stays protocol-only
+
+- Fixed the npm install running on no Pi at all: `ownPeerPackageDir` used to walk up from the
+  package and treat the Pi in the shared `node_modules` — the global prefix you installed into, or a
+  project root — as the peer dependency npm had installed automatically, so `path` and `global`
+  candidates were both rejected and `pi-acp` exited with "could not find a
+  @earendil-works/pi-coding-agent installation". Only a copy inside this package's own
+  `node_modules` counts as the auto-installed peer now
+- The shell launcher is gone: the npm `bin` (`dist/bin.js`) is the only entry point. `bin/pi-acp`
+  resolved node and Pi for itself, which npm installs never reach, and `install-dev.sh` was only a
+  wrapper around it; both are removed together with the instructions that mentioned them. A client
+  that launches the agent from a desktop icon has a minimal `PATH` and must be given one that
+  contains `node`
+
 ## [0.3.0]
 
 - Published to npm as `@wenzewoo/pi-acp`. `npm install -g @wenzewoo/pi-acp` replaces

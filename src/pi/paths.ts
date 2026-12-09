@@ -52,29 +52,20 @@ export function ownPackageDir(): string | undefined {
 }
 
 /**
- * The Pi copy Node would resolve from this package's own location — npm's
- * auto-installed peer dependency. It is never a valid candidate.
+ * The Pi copy npm installed *inside this package's own `node_modules`* as the
+ * optional peer dependency. It is never a valid candidate.
+ *
+ * Only a copy in this package's private `node_modules` counts: npm puts an
+ * auto-installed optional peer exactly there. The `node_modules` directory next
+ * to this package is a shared tree instead — a global install prefix or a
+ * project root — so a Pi found there is the installation the user chose and
+ * stays a candidate.
  */
 export function ownPeerPackageDir(): string | undefined {
   const own = ownPackageDir();
   if (own === undefined) return undefined;
-  return findNodeModulesPackage(own, PI_PACKAGE_NAME);
-}
-
-/**
- * Node's module lookup: walk up from `startDir` and return the first
- * `node_modules/<name>` package directory found.
- */
-export function findNodeModulesPackage(startDir: string, name: string): string | undefined {
-  let dir = resolve(startDir);
-  for (let i = 0; i < 64; i += 1) {
-    const candidate = join(dir, "node_modules", ...name.split("/"));
-    if (existsSync(join(candidate, "package.json"))) return candidate;
-    const parent = dirname(dir);
-    if (parent === dir) return undefined;
-    dir = parent;
-  }
-  return undefined;
+  const candidate = join(own, "node_modules", ...PI_PACKAGE_NAME.split("/"));
+  return existsSync(join(candidate, "package.json")) ? candidate : undefined;
 }
 
 /**

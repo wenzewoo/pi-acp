@@ -3,7 +3,7 @@
 ## Requirements
 
 - Node >= 22.19
-- A Pi installation for manual testing (`bin/pi-acp --version` should work)
+- A Pi installation for manual testing (`npm run build && node dist/bin.js --version` should work)
 
 ## Setup
 
@@ -13,9 +13,9 @@ npm run typecheck
 npm run build
 ```
 
-The plugin loads from source: `bin/pi-acp` runs `src/bin.ts` with Node's type transform
-loader, so a local checkout needs no build step. `npm run build` produces the `dist/` entry
-points the npm package ships.
+`npm run build` produces the `dist/` entry points the npm package ships; `bin` runs
+`dist/bin.js`. To run the TypeScript sources directly, use
+`node --experimental-transform-types src/bin.ts`.
 
 ## Layout
 
@@ -23,15 +23,12 @@ points the npm package ships.
 | --- | --- |
 | `src/acp/` | Protocol agent, sessions, translation, approvals, plans |
 | `src/pi/` | Pi SDK resolution and host glue |
-| `bin/pi-acp` | Standalone launcher installed as `pi-acp` |
-| `install-dev.sh` | Development installer and uninstaller |
 
 ## Before opening a pull request
 
 ```bash
 npm test        # typecheck + format check + build
-shellcheck install-dev.sh bin/pi-acp
-./install-dev.sh --dry-run --prefix /tmp/prefix
+node dist/bin.js --version
 ```
 
 Format with `npm run format`. Do not commit `dist/` or `node_modules/`.
