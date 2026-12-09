@@ -243,15 +243,40 @@ function readTextSafe(file: string): string | undefined {
 }
 
 /**
- * Find the Pi package path inside a script or shim. `%~dp0` (the Windows cmd
- * shim's own directory) is expanded first so the result is a real path.
+ * Placeholders with which npm's shims name their own directory: `%~dp0` in a
+ * cmd shim, `$basedir` / `${basedir}` in an sh or PowerShell shim.
  */
+const SHIM_SELF_PLACEHOLDERS = ["%~dp0", "${basedir}", "$basedir"];
+
+/**
+ * The Pi package path a shim names relative to its own directory, e.g.
+ * `%~dp0\node_modules\@earendil-works\pi-coding-agent` or
+ * `"$basedir/../@earendil-works/pi-coding-agent/dist/cli.js"`.
+ *
+ * Windows gets plain shim files rather than the POSIX symlink into the
+ * package, so `realpath` cannot resolve them and the placeholder itself has
+ * to be expanded into real paths.
+ */
+function packageDirFromSelfPlaceholder(text: string, executableDir: string): string | undefined {
+  const relativePackage = /^[^\s"'<>]*?[/\\]@earendil-works[/\\]pi-coding-agent/;
+  for (const placeholder of SHIM_SELF_PLACEHOLDERS) {
+    let index = text.indexOf(placeholder);
+    while (index >= 0) {
+      const relative = relativePackage.exec(text.slice(index + placeholder.length));
+      if (relative !== null) return resolve(executableDir, `.${relative[0]}`);
+      index = text.indexOf(placeholder, index + placeholder.length);
+    }
+  }
+  return undefined;
+}
+
+/** Find the Pi package path inside a script or shim. */
 export function packageDirFromText(text: string, executableDir?: string): string | undefined {
-  const expanded =
-    executableDir === undefined
-      ? text
-      : text.replace(/%~dp0/gi, executableDir.replace(/\\/g, "\\\\"));
-  const match = /([^\s"'<>]*?)([/\\])@earendil-works([/\\])pi-coding-agent/.exec(expanded);
+  if (executableDir !== undefined) {
+    const fromSelf = packageDirFromSelfPlaceholder(text, executableDir);
+    if (fromSelf !== undefined) return fromSelf;
+  }
+  const match = /([^\s"'<>]*?)([/\\])@earendil-works([/\\])pi-coding-agent/.exec(text);
   if (match === null) return undefined;
   const prefix = match[1] ?? "";
   const separator = match[2] ?? "/";

@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
+## [0.3.3]
+
+- Fixed `pi-acp` failing to start on Windows with "the Pi installation at
+  `$basedir/node_modules/@earendil-works/pi-coding-agent` has no readable version in package.json".
+  npm installs the `pi` shims as plain files there rather than as the POSIX symlink into the
+  package, so `realpath` cannot resolve them and the path has to come from the shim text. Only
+  cmd's `%~dp0` was expanded; sh and PowerShell shims name the directory `$basedir`, and that
+  literal was taken as a package directory
+
 ## [0.3.2]
 
 - Every tool card now reads `<human-readable tool name> <subject>` and nothing else: `Web Search
