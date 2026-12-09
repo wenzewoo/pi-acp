@@ -3,6 +3,30 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
+## [0.3.2]
+
+- Every tool card now reads `<human-readable tool name> <subject>` and nothing else: `Web Search
+  '今天的新闻'`, `Ask 'Which database?'`, `exa web_search_exa 'q'`. Custom tools use their
+  `ToolDefinition.label` instead of the internal name (`websearch`); pi keeps `label` out of
+  `ToolInfo`, so the lookup goes through `AgentSession.getToolDefinition()`, and history replay uses
+  the same lookup so reconnecting does not rename cards. A web tool without a `url` argument is
+  classed as a search instead of a fetch. Subagent cards follow the same shape instead of naming
+  agents as the tool (`Subagent reviewer, tester`, `Subagent reviewer 'check the diff'`), and the
+  dead `delegate` case is gone
+- Shell cards flatten multi-line commands onto one line (`set -e ; cd /tmp ; cp a b`) instead of
+  showing only the first line. Long commands keep 200 characters from both ends
+  (`uv run … --cov-report=term-missing`), because the decisive flags sit at the end and a head-only
+  cut dropped them
+- The echoed command in the display terminal is no longer reduced to its first line: multi-line
+  scripts are echoed whole (up to 4000 characters)
+- A card title drops any leading `cd <dir>` step, not only one naming the session directory, and
+  the card header now shows the directory the command moves into. Previously `cd
+  extensions/pi-acp && npm test` kept the `cd` in the title and the header still said
+  `/Users/…/.pi/agent`. The approval prompt keeps the command untouched, since it must not hide
+  what will run
+- A shell card no longer registers its display terminal while the command is still streaming: the
+  header was frozen at the session directory before the arguments arrived
+
 ## [0.3.1]
 
 - `pi-acp` now greets on startup instead of hanging silently: one stderr line with the adapter
