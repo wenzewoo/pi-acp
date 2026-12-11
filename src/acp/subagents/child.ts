@@ -242,14 +242,19 @@ export async function runSubagent(options: SubagentRunOptions): Promise<Subagent
 
   // An agent's allowlist narrows the child's tools; `ask` stays available so the
   // child can still put a question to the user.
-  const tools = agent.tools === undefined ? undefined : [...agent.tools, "ask"];
+  const tools =
+    agent.tools === undefined
+      ? process.platform === "win32"
+        ? ["-bash", "+powershell"]
+        : ["-powershell", "+bash"]
+      : [...agent.tools, "ask"];
 
   const created = await piSdk.createAgentSessionFromServices({
     services,
     sessionManager,
     customTools,
     ...(model !== undefined ? { model } : {}),
-    ...(tools !== undefined ? { tools } : {}),
+    tools,
   });
   const child = created.session;
   session = child;

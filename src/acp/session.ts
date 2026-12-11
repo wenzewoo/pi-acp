@@ -421,6 +421,7 @@ export class PiAcpSession {
         sessionManager: sm,
         sessionStartEvent,
         customTools,
+        tools: process.platform === "win32" ? ["-bash", "+powershell"] : ["-powershell", "+bash"],
         ...(model !== undefined ? { model } : {}),
         ...(thinkingLevel !== undefined ? { thinkingLevel } : {}),
       });

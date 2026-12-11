@@ -4,8 +4,8 @@
  *
  * When the client advertises these capabilities, pi's built-in `read`/`edit`/
  * `write` tools are rebuilt with operations that go through the editor (so
- * unsaved buffers are visible and edits land in the editor), and `bash` is
- * replaced by a tool that runs commands in a client-owned terminal.
+ * unsaved buffers are visible and edits land in the editor), and the platform's
+ * shell tool runs commands in a client-owned terminal.
  */
 
 import type { AgentSideConnection, ClientCapabilities } from "@agentclientprotocol/sdk";
@@ -35,7 +35,7 @@ export interface DelegationOptions {
   caps: DelegationCapabilities;
   /** Called when a client terminal is created for a tool call. */
   onTerminal?: (toolCallId: string, terminalId: string) => void;
-  /** Shell settings passed through to pi's bash tool when the terminal is not delegated. */
+  /** Shell settings used by the Bash tool and delegated Bash terminals. */
   autoResizeImages?: boolean;
   shellPath?: string;
   commandPrefix?: string;
@@ -107,16 +107,19 @@ export function createDelegatedTools(options: DelegationOptions): ToolDefinition
   }
 
   if (caps.terminal) {
-    const bash = piSdk.createBashToolDefinition(cwd, {
-      shellPath: options.shellPath,
-      commandPrefix: options.commandPrefix,
-    }) as unknown as ToolDefinition;
+    const isWindows = process.platform === "win32";
+    const shellTool = (isWindows
+      ? piSdk.createPowerShellToolDefinition(cwd)
+      : piSdk.createBashToolDefinition(cwd, {
+          shellPath: options.shellPath,
+          commandPrefix: options.commandPrefix,
+        })) as unknown as ToolDefinition;
     // Reuse pi's schema/description; replace execution with a client terminal.
     tools.push({
-      ...bash,
+      ...shellTool,
       // ACP clients may cap live terminals per session (one at a time is
       // common). pi runs the tool calls of one assistant message in parallel
-      // by default, so two sibling `bash` calls would ask the client for two
+      // by default, so two sibling shell calls would ask the client for two
       // terminals at once and the second one would be refused. Marking this
       // tool sequential makes pi run that batch one call at a time, so only
       // one client terminal is open per session.
@@ -126,13 +129,16 @@ export function createDelegatedTools(options: DelegationOptions): ToolDefinition
       execute: async (toolCallId, params, signal, onUpdate, ctx) => {
         signal?.throwIfAborted();
         const input = params as { command: string; timeout?: number };
-        const shell = piSdk.getShellConfig(options.shellPath);
+        const shell = isWindows
+          ? piSdk.getPowerShellConfig()
+          : piSdk.getShellConfig(options.shellPath);
         // ACP terminals cannot send stdin to legacy WSL bash; retain pi execution there.
         if (shell.commandTransport === "stdin")
-          return bash.execute(toolCallId, params, signal, onUpdate, ctx);
-        const command = options.commandPrefix
-          ? `${options.commandPrefix}\n${input.command}`
-          : input.command;
+          return shellTool.execute(toolCallId, params, signal, onUpdate, ctx);
+        const command =
+          !isWindows && options.commandPrefix
+            ? `${options.commandPrefix}\n${input.command}`
+            : input.command;
         const handle = await conn.createTerminal({
           sessionId,
           command: shell.shell,

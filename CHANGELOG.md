@@ -3,6 +3,11 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
+## [0.3.6]
+
+- Use `powershell` by default on Windows and `bash` on Linux/macOS in main sessions,
+  subagents without an explicit tool allowlist, and delegated client terminals
+
 ## [0.3.5]
 
 - Turn stats now match the TUI extension's definition. `⇡` is the prompt of the turn's last model
