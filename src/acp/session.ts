@@ -959,7 +959,6 @@ export class PiAcpSession {
     return new Promise<StopReason>((resolve, reject) => {
       const inflight: Inflight = { resolve, reject };
       this.inflight = inflight;
-      this.turnStartedAt = Date.now();
       let accepted = false;
       const run = this.session.prompt(text, {
         images: images !== undefined && images.length > 0 ? images : undefined,
@@ -967,6 +966,8 @@ export class PiAcpSession {
         // Called only after pi accepts the prompt (`started`, `handled`, or `queued`).
         preflightResult: () => {
           accepted = true;
+          // Duration is measured from acceptance, so pre-prompt work does not count.
+          this.turnStartedAt = Date.now();
         },
       });
       run.then(
@@ -1013,8 +1014,10 @@ export class PiAcpSession {
     }
     const cancelled = this.cancelled;
     const stopReason = assistantStopReasonToAcp(this.projection.lastAssistant);
+    // A failed turn rejects `session/prompt`; ACP has no stop reason for that.
+    const statsStopReason = cancelled ? "cancelled" : error !== undefined ? undefined : stopReason;
     // Display-only trailer: one message chunk keeps it out of the session file.
-    this.emitTurnStats(cancelled ? "cancelled" : stopReason);
+    this.emitTurnStats(statsStopReason);
     this.emitUsage();
     this.turnStartedAt = undefined;
     inflight.settlement = this.flush()
@@ -1039,11 +1042,13 @@ export class PiAcpSession {
   }
 
   /** Duration, tokens, cost and context of the turn that just finished. */
-  private turnStats(stopReason: StopReason): TurnStats {
+  private turnStats(stopReason: StopReason | undefined): TurnStats {
     const startedAt = this.turnStartedAt;
     return {
       durationMs: startedAt !== undefined ? Date.now() - startedAt : 0,
       generationMs: this.projection.promptGenerationMs(),
+      tokensPerSecond: this.projection.promptTokensPerSecond(),
+      decodeMs: this.projection.promptDecodeMs(),
       usage: this.projection.promptUsage(),
       costUsd: this.projection.promptCost(),
       stopReason,
@@ -1054,7 +1059,7 @@ export class PiAcpSession {
    * Append the stats for the turn that just settled. Display-only: it rides a
    * normal message chunk, so it never reaches the session file or the model.
    */
-  private emitTurnStats(stopReason: StopReason): void {
+  private emitTurnStats(stopReason: StopReason | undefined): void {
     const stats = this.turnStats(stopReason);
     this.emit({
       sessionUpdate: "agent_message_chunk",

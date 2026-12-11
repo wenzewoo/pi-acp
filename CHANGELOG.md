@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
+## [0.3.4]
+
+- Turn stats are now arithmetically exact at their rounding boundaries: `119.5s` prints `2m`
+  instead of `1m60s`, `999,950` tokens print `1M` instead of `1000k`, and a zero-length turn
+  prints `0ms` instead of `1ms`. `⇡` is the full prompt volume (uncached input plus cache reads
+  and writes, matching pi's own session view) with cache reads and writes broken out, so it is no
+  longer possible to read `132 (54.3k cached)` as a 132-token prompt; `_meta.pi` carries the same
+  total as `tokens.prompt`. Speed is output tokens over
+  decode time — the first streamed token to the message end — so time-to-first-token no longer
+  lowers it; `_meta.pi` carries `decodeMs` next to `tokensPerSecond` for auditability. A reported
+  reasoning count of 0 is kept distinct from a provider that reports none, and a failed turn no
+  longer claims `stopReason: "end_turn"` in `_meta.pi`
+
 ## [0.3.3]
 
 - Fixed `pi-acp` failing to start on Windows with "the Pi installation at

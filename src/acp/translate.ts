@@ -105,7 +105,15 @@ interface PromptWindow {
   cost: number;
   /** Assistant streaming time, excluding tool execution and waiting. */
   generationMs: number;
+  /** Set at `message_start`; cleared at the message's end. */
   generationStartedAt: number | undefined;
+  /** Set at the message's first output event, so speed excludes time-to-first-token. */
+  decodeStartedAt: number | undefined;
+  /** Decode time and output tokens measured on the same assistant messages. */
+  decodeMs: number;
+  decodeOutput: number;
+  /** A provider reported a reasoning breakdown, including a reported zero. */
+  thoughtReported: boolean;
   sawUsage: boolean;
   lastAssistant: AssistantMessage | undefined;
   /** Assistant error captured for the prompt; cleared by a later successful message. */
@@ -121,6 +129,10 @@ function emptyWindow(): PromptWindow {
     cost: 0,
     generationMs: 0,
     generationStartedAt: undefined,
+    decodeStartedAt: undefined,
+    decodeMs: 0,
+    decodeOutput: 0,
+    thoughtReported: false,
     sawUsage: false,
     lastAssistant: undefined,
     error: undefined,
@@ -256,6 +268,23 @@ export class SessionProjection {
     return this.window.generationMs;
   }
 
+  /**
+   * Output tokens per second over measured decode time (first output event to
+   * message end). Undefined unless every output token of the turn was measured,
+   * so the speed can never be computed from a subset of the output.
+   */
+  promptTokensPerSecond(): number | undefined {
+    const { decodeMs, decodeOutput, usage } = this.window;
+    return decodeMs > 0 && decodeOutput > 0 && decodeOutput === usage.output
+      ? decodeOutput / (decodeMs / 1_000)
+      : undefined;
+  }
+
+  /** Decode time behind `promptTokensPerSecond`, when measured. */
+  promptDecodeMs(): number | undefined {
+    return this.window.decodeMs > 0 ? this.window.decodeMs : undefined;
+  }
+
   promptUsage(): Usage | undefined {
     if (!this.window.sawUsage) return undefined;
     const { input, output, cachedRead, cachedWrite, thought } = this.window.usage;
@@ -263,7 +292,8 @@ export class SessionProjection {
       totalTokens: input + output + cachedRead + cachedWrite,
       inputTokens: input,
       outputTokens: output,
-      ...(thought > 0 ? { thoughtTokens: thought } : {}),
+      // Include a reported zero, so callers can tell "no thinking" from "not reported".
+      ...(this.window.thoughtReported ? { thoughtTokens: thought } : {}),
       ...(cachedRead > 0 ? { cachedReadTokens: cachedRead } : {}),
       ...(cachedWrite > 0 ? { cachedWriteTokens: cachedWrite } : {}),
     };
@@ -290,9 +320,12 @@ export class SessionProjection {
           this.currentMessageId = this.notedAssistantId;
           this.notedAssistantId = undefined;
           this.window.generationStartedAt = Date.now();
+          this.window.decodeStartedAt = undefined;
         }
         return [];
       case "message_update":
+        // The first stream event of the message starts the decode clock.
+        this.window.decodeStartedAt ??= Date.now();
         return this.onMessageUpdate(event.assistantMessageEvent);
       case "message_end":
         return this.onMessageEnd(event.message);
@@ -506,11 +539,21 @@ export class SessionProjection {
     }
     if (record.role !== "assistant") return [];
     const assistant = message as AssistantMessage;
+    const endedAt = Date.now();
     const generationStartedAt = this.window.generationStartedAt;
     if (generationStartedAt !== undefined) {
-      this.window.generationMs += Date.now() - generationStartedAt;
+      this.window.generationMs += endedAt - generationStartedAt;
       this.window.generationStartedAt = undefined;
     }
+    const decodeStartedAt = this.window.decodeStartedAt;
+    // Fall back to the full streaming window when a provider sent no events.
+    const decodeMs =
+      decodeStartedAt !== undefined
+        ? endedAt - decodeStartedAt
+        : generationStartedAt !== undefined
+          ? endedAt - generationStartedAt
+          : undefined;
+    this.window.decodeStartedAt = undefined;
     this.window.lastAssistant = assistant;
     if (assistant.stopReason === "error") {
       const text = typeof assistant.errorMessage === "string" ? assistant.errorMessage.trim() : "";
@@ -527,6 +570,7 @@ export class SessionProjection {
       const cachedRead = num(usage.cacheRead);
       const cachedWrite = num(usage.cacheWrite);
       const thought = num(usage.reasoning);
+      if (usage.reasoning !== undefined) this.window.thoughtReported = true;
       this.window.cost += num(usage.cost?.total);
       if (input + output + cachedRead + cachedWrite > 0) {
         this.window.usage.input += input;
@@ -535,6 +579,11 @@ export class SessionProjection {
         this.window.usage.cachedWrite += cachedWrite;
         this.window.usage.thought += thought;
         this.window.sawUsage = true;
+        // Only pair output tokens with positive timing measured on the same message.
+        if (decodeMs !== undefined && decodeMs > 0 && output > 0) {
+          this.window.decodeMs += decodeMs;
+          this.window.decodeOutput += output;
+        }
         const used = input + cachedRead + cachedWrite + output;
         if (this.contextWindow !== undefined && used > 0) {
           updates.push({
