@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Pi reads this file to show package
 updates, so keep the version headings in the `## [x.y.z]` form.
 
+## [0.3.5]
+
+- Turn stats now match the TUI extension's definition. `⇡` is the prompt of the turn's last model
+  request — the context the turn ended on — with cached tokens in parentheses; it is no longer the
+  sum over every request (which could exceed the window) or the window meter. `⇣` is all output
+  generated in the turn, and speed is output over assistant message streaming time, so tool
+  execution does not dilute it. Billed totals, the last request's cache split and context-window
+  occupancy stay in `_meta.pi` as `tokens.prompt`, `lastPrompt` and `context`
+
 ## [0.3.4]
 
 - Turn stats are now arithmetically exact at their rounding boundaries: `119.5s` prints `2m`

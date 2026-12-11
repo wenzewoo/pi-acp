@@ -77,11 +77,11 @@ Zed takes the same `Pi Agent` entry. If it cannot resolve `pi-acp` from `PATH`, 
 `session/cancel` stops a turn.
 
 **Turn stats** — every settled turn ends with one italic line:
-`◷ 5.3s · ↯ 164tok/s · ⇡ 55.6k (54.3k cached) ⇣ 301`. Ordinary Unicode, no Nerd Font needed.
-`⇡` is the full prompt volume (uncached input plus cache reads and writes); cache reads and
-writes are broken out in parentheses. Speed is output tokens over decode time, from the first
-streamed token to the message end, so time-to-first-token and tool calls do not dilute it. Thought
-tokens, cost and the stop reason stay out of the transcript and ride in `_meta.pi`.
+`◷ 5m02s · ↯ 293tok/s · ⇡ 377k/1M · ⇣ 4.2k`. Ordinary Unicode, no Nerd Font needed.
+`⇡` is context occupancy at the end of the turn (the last request's prompt plus its reply) out of
+the model window, so it reflects the window instead of growing with the number of tool calls. `⇣`
+is all output generated in the turn. Billed input, cache reads and writes, cost, stop reason and
+decode time ride in `_meta.pi`.
 
 **Tool calls** — ACP kinds, titles, file locations, structured diffs, image results, execution
 output. Card titles drop a leading `cd <cwd> &&`, show paths relative to the session, and name the

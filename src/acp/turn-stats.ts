@@ -14,15 +14,14 @@ export interface TurnStats {
   durationMs: number;
   /** Assistant streaming time only, excluding tool execution and waiting. */
   generationMs: number;
-  /**
-   * Output tokens over decode time: the first output event of each assistant
-   * message to its end, so time-to-first-token does not dilute the speed.
-   * Undefined when no message was measured.
-   */
-  tokensPerSecond: number | undefined;
-  /** Decode time behind `tokensPerSecond`, when measured. */
-  decodeMs: number | undefined;
   usage: Usage | undefined;
+  /**
+   * Prompt and cache split of the last model request in this turn: the context
+   * the turn ended on, not a sum over all requests.
+   */
+  lastPrompt: { prompt: number; cachedRead: number; cachedWrite: number } | undefined;
+  /** Context occupancy after the turn; `used` is null right after compaction, until the next reply. */
+  context: { used: number | null; window: number } | undefined;
   /** Billed or catalog-estimated cost of this turn, when known. */
   costUsd: number | undefined;
   /** Undefined when the turn failed: `session/prompt` rejects instead of returning a stop reason. */
@@ -64,34 +63,34 @@ function formatSpeed(tokensPerSecond: number): string {
   return `${tokensPerSecond >= 100 ? Math.round(tokensPerSecond) : trim(tokensPerSecond)}tok/s`;
 }
 
+/** Same formula and 0.1 s floor as the TUI extension, so both report one speed. */
+function speedOf(stats: TurnStats): number | undefined {
+  const usage = stats.usage;
+  if (usage === undefined || usage.outputTokens <= 0) return undefined;
+  return usage.outputTokens / Math.max(stats.generationMs / 1_000, 0.1);
+}
+
 interface TurnStatsCells {
   duration: string;
   speed: string | undefined;
-  /** Full prompt volume, with cache reads/writes broken out in parentheses. */
+  /** Last request's prompt volume, with cache hits/writes in parentheses. */
   input: string | undefined;
   output: string | undefined;
 }
 
 /** The numbers of one turn, already formatted; each renderer wraps them itself. */
 function statsCells(stats: TurnStats): TurnStatsCells {
-  const usage = stats.usage;
-  const cachedRead = usage?.cachedReadTokens ?? 0;
-  const cachedWrite = usage?.cachedWriteTokens ?? 0;
-  // pi reports uncached input, cache reads and cache writes separately; the
-  // prompt volume billed to the provider is their sum.
-  const prompt = usage !== undefined ? usage.inputTokens + cachedRead + cachedWrite : undefined;
-  const cacheNotes = [
-    ...(cachedRead > 0 ? [`${formatTokens(cachedRead)} cached`] : []),
-    ...(cachedWrite > 0 ? [`${formatTokens(cachedWrite)} written`] : []),
-  ];
+  const last = stats.lastPrompt;
+  const cached = last !== undefined ? last.cachedRead + last.cachedWrite : 0;
+  const speed = speedOf(stats);
   return {
     duration: formatDuration(stats.durationMs),
-    speed: stats.tokensPerSecond !== undefined ? formatSpeed(stats.tokensPerSecond) : undefined,
+    speed: speed !== undefined ? formatSpeed(speed) : undefined,
     input:
-      prompt === undefined
+      last === undefined
         ? undefined
-        : `${formatTokens(prompt)}${cacheNotes.length > 0 ? ` (${cacheNotes.join(", ")})` : ""}`,
-    output: usage === undefined ? undefined : formatTokens(usage.outputTokens),
+        : `${formatTokens(last.prompt)}${cached > 0 ? ` (${formatTokens(cached)} cached)` : ""}`,
+    output: stats.usage === undefined ? undefined : formatTokens(stats.usage.outputTokens),
   };
 }
 
@@ -111,15 +110,31 @@ export function formatTurnStatsMarkdown(stats: TurnStats): string {
 /** `_meta.pi` payload for the turn that just settled. */
 export function turnStatsMeta(stats: TurnStats): Record<string, unknown> {
   const usage = stats.usage;
+  const speed = speedOf(stats);
   return {
     event: "turn_stats",
     durationMs: stats.durationMs,
     generationMs: stats.generationMs,
     ...(stats.stopReason !== undefined ? { stopReason: stats.stopReason } : {}),
-    ...(stats.tokensPerSecond !== undefined
+    ...(speed !== undefined ? { tokensPerSecond: Math.round(speed * 1_000) / 1_000 } : {}),
+    ...(stats.lastPrompt !== undefined
       ? {
-          tokensPerSecond: Math.round(stats.tokensPerSecond * 1_000) / 1_000,
-          ...(stats.decodeMs !== undefined ? { decodeMs: stats.decodeMs } : {}),
+          lastPrompt: {
+            prompt: stats.lastPrompt.prompt,
+            cachedRead: stats.lastPrompt.cachedRead,
+            cachedWrite: stats.lastPrompt.cachedWrite,
+          },
+        }
+      : {}),
+    ...(stats.context !== undefined
+      ? {
+          context: {
+            used: stats.context.used,
+            window: stats.context.window,
+            ...(stats.context.used !== null && stats.context.window > 0
+              ? { percent: Math.round((stats.context.used / stats.context.window) * 1_000) / 10 }
+              : {}),
+          },
         }
       : {}),
     ...(usage !== undefined

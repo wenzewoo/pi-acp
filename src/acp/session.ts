@@ -1044,12 +1044,14 @@ export class PiAcpSession {
   /** Duration, tokens, cost and context of the turn that just finished. */
   private turnStats(stopReason: StopReason | undefined): TurnStats {
     const startedAt = this.turnStartedAt;
+    const context = this.session.getContextUsage();
     return {
       durationMs: startedAt !== undefined ? Date.now() - startedAt : 0,
       generationMs: this.projection.promptGenerationMs(),
-      tokensPerSecond: this.projection.promptTokensPerSecond(),
-      decodeMs: this.projection.promptDecodeMs(),
       usage: this.projection.promptUsage(),
+      lastPrompt: this.projection.promptLastPrompt(),
+      context:
+        context !== undefined ? { used: context.tokens, window: context.contextWindow } : undefined,
       costUsd: this.projection.promptCost(),
       stopReason,
     };
@@ -1061,6 +1063,8 @@ export class PiAcpSession {
    */
   private emitTurnStats(stopReason: StopReason | undefined): void {
     const stats = this.turnStats(stopReason);
+    // No model request in this turn (e.g. an extension command): no stats line.
+    if (stats.lastPrompt === undefined) return;
     this.emit({
       sessionUpdate: "agent_message_chunk",
       content: {
